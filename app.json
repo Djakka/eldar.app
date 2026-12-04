@@ -8,9 +8,14 @@
     "scheme": "myapp3",
     "userInterfaceStyle": "automatic",
     "ios": {
-      "icon": "./assets/expo.icon"
+      "bundleIdentifier": "com.djakka.amv",
+      "supportsTablet": true,
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      }
     },
     "android": {
+      "package": "com.djakka.amv",
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
@@ -34,11 +39,32 @@
             "imageWidth": 76
           }
         }
+      ],
+      "expo-video",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Разрешите доступ к галерее, чтобы отправлять фото и видео.",
+          "cameraPermission": "Разрешите доступ к камере, чтобы снимать фото и видео."
+        }
+      ],
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "Разрешите доступ к микрофону, чтобы записывать голосовые сообщения и видео."
+        }
       ]
     ],
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
-    }
+    },
+    "extra": {
+      "router": {},
+      "eas": {
+        "projectId": "b7a79b89-1c22-430b-98f4-a427972fc84f"
+      }
+    },
+    "owner": "amv95"
   }
 }
