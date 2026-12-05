@@ -1,0 +1,90 @@
+name: Check Youder iOS launch
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  launch:
+    runs-on: macos-26
+    timeout-minutes: 60
+    env:
+      CI: "1"
+      EXPO_NO_TELEMETRY: "1"
+      EXPO_PUBLIC_API_URL: https://151.248.122.155/api
+      DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+          cache: npm
+      - name: Install dependencies and generate iOS project
+        run: |
+          npm ci
+          npx --no-install expo prebuild --platform ios --no-install
+          cd ios
+          pod install --repo-update
+      - name: Compile Release for the simulator
+        run: |
+          set -euo pipefail
+          mkdir -p build/ios-smoke
+          shopt -s nullglob
+          workspaces=(ios/*.xcworkspace)
+          test "${#workspaces[@]}" -eq 1
+          workspace="${workspaces[0]}"
+          scheme="$(basename "$workspace" .xcworkspace)"
+          xcodebuild -workspace "$workspace" -scheme "$scheme" \
+            -configuration Release -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath "$RUNNER_TEMP/youder-simulator" \
+            ARCHS="$(uname -m)" ONLY_ACTIVE_ARCH=YES \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
+            build 2>&1 | tee build/ios-smoke/build.log
+      - name: Boot and launch the app
+        run: |
+          set -euo pipefail
+          xcrun simctl list devices available -j > build/ios-smoke/devices.json
+          udid="$(node -e 'const d=require("./build/ios-smoke/devices.json").devices;const groups=Object.entries(d).sort(([a],[b])=>b.localeCompare(a));for(const [,devices] of groups){const phone=devices.find(x=>x.isAvailable&&x.name.includes("iPhone"));if(phone){console.log(phone.udid);process.exit(0)}}process.exit(1)')"
+          xcrun simctl boot "$udid"
+          xcrun simctl bootstatus "$udid" -b
+          shopt -s nullglob
+          apps=("$RUNNER_TEMP"/youder-simulator/Build/Products/Release-iphonesimulator/*.app)
+          test "${#apps[@]}" -eq 1
+          xcrun simctl install "$udid" "${apps[0]}"
+          xcrun simctl spawn "$udid" log stream --style compact --level debug \
+            --predicate 'process == "Youder"' > build/ios-smoke/runtime.log 2>&1 &
+          logger_pid=$!
+          trap 'kill "$logger_pid" 2>/dev/null || true' EXIT
+          xcrun simctl launch "$udid" com.djakka.amv | tee build/ios-smoke/launch.txt
+          app_pid="$(awk -F ': ' '/com.djakka.amv:/{print $2}' build/ios-smoke/launch.txt)"
+          test -n "$app_pid"
+          sleep 25
+          xcrun simctl io "$udid" screenshot build/ios-smoke/launch.png
+          xcrun simctl spawn "$udid" log show --last 2m --style compact \
+            --predicate 'process == "Youder"' > build/ios-smoke/runtime-history.log 2>&1
+          ps -p "$app_pid" -o pid=,comm= > build/ios-smoke/process.txt
+          kill -0 "$app_pid"
+      - name: Collect crash reports
+        if: always()
+        run: |
+          mkdir -p build/ios-smoke/crashes
+          shopt -s nullglob
+          for report in "$HOME"/Library/Logs/DiagnosticReports/Youder*; do
+            cp "$report" build/ios-smoke/crashes/
+          done
+      - name: Upload diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: youder-ios-launch-check
+          path: build/ios-smoke/
+          if-no-files-found: warn
+          retention-days: 7
