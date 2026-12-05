@@ -1,7 +1,14 @@
 import { useAppTheme } from "../contexts/AppThemeContext";
 import { router } from "expo-router";
 import { useState } from "react";
-import { Alert, Text, TextInput, TouchableOpacity, View } from "react-native";
+import {
+  Alert,
+  Image,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
+} from "react-native";
 import { useAuth } from "../contexts/AuthContext";
 
 export default function LoginScreen() {
@@ -61,23 +68,17 @@ export default function LoginScreen() {
       }}
     >
       <View style={{ alignItems: "center", marginBottom: 48 }}>
-        <View
+        <Image
+          source={require("../../assets/images/youder-icon.png")}
+          accessibilityLabel="Логотип Youder"
           style={{
-            width: 80,
-            height: 80,
-            backgroundColor: colors.button,
-            borderRadius: 40,
-            alignItems: "center",
-            justifyContent: "center",
+            width: 96,
+            height: 96,
+            backgroundColor: "#ffffff",
+            borderRadius: 22,
             marginBottom: 16,
           }}
-        >
-          <Text
-            style={{ color: colors.text, fontSize: 32, fontWeight: "bold" }}
-          >
-            WA
-          </Text>
-        </View>
+        />
         <Text
           style={{
             color: colors.text,
@@ -86,7 +87,7 @@ export default function LoginScreen() {
             marginBottom: 8,
           }}
         >
-          Eldar proj
+          Youder
         </Text>
         <Text style={{ color: colors.muted }}>Enter your phone number</Text>
       </View>

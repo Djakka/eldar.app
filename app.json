@@ -1,14 +1,15 @@
 {
   "expo": {
-    "name": "my-app3",
+    "name": "Youder",
     "slug": "my-app3",
-    "version": "1.0.0",
+    "version": "1.0.1",
     "orientation": "portrait",
-    "icon": "./assets/images/yuder-icon.jpeg",
-    "scheme": "myapp3",
+    "icon": "./assets/images/youder-icon.png",
+    "scheme": ["youder", "myapp3"],
     "userInterfaceStyle": "automatic",
     "ios": {
       "bundleIdentifier": "com.djakka.amv",
+      "buildNumber": "2",
       "supportsTablet": true,
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false
@@ -16,22 +17,21 @@
     },
     "android": {
       "package": "com.djakka.amv",
+      "versionCode": 2,
       "predictiveBackGestureEnabled": false
     },
     "web": {
       "output": "static",
-      "favicon": "./assets/images/yuder-icon.jpeg"
+      "favicon": "./assets/images/youder-icon.png"
     },
     "plugins": [
       "expo-router",
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#208AEF",
-          "android": {
-            "image": "./assets/images/splash-icon.png",
-            "imageWidth": 76
-          }
+          "backgroundColor": "#FFFFFF",
+          "image": "./assets/images/youder-icon.png",
+          "imageWidth": 180
         }
       ],
       "expo-video",

@@ -1,4 +1,4 @@
-name: Build unsigned iOS IPA
+name: Build Youder iOS IPA
 
 on:
   workflow_dispatch:
@@ -75,7 +75,7 @@ jobs:
             -configuration Release \
             -sdk iphoneos \
             -destination 'generic/platform=iOS' \
-            -derivedDataPath "$RUNNER_TEMP/eldar-ios-derived" \
+            -derivedDataPath "$RUNNER_TEMP/youder-ios-derived" \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" \
@@ -86,23 +86,23 @@ jobs:
         run: |
           set -euo pipefail
           shopt -s nullglob
-          apps=("$RUNNER_TEMP"/eldar-ios-derived/Build/Products/Release-iphoneos/*.app)
+          apps=("$RUNNER_TEMP"/youder-ios-derived/Build/Products/Release-iphoneos/*.app)
           if [ "${#apps[@]}" -ne 1 ]; then
             echo 'Expected exactly one compiled iPhone app.' >&2
             exit 1
           fi
-          package_dir="$(mktemp -d "$RUNNER_TEMP/eldar-ipa.XXXXXX")"
+          package_dir="$(mktemp -d "$RUNNER_TEMP/youder-ipa.XXXXXX")"
           mkdir -p "$package_dir/Payload"
           ditto "${apps[0]}" "$package_dir/Payload/$(basename "${apps[0]}")"
           cd "$package_dir"
-          zip -qry "$GITHUB_WORKSPACE/build/eldar-unsigned.ipa" Payload
-          unzip -t "$GITHUB_WORKSPACE/build/eldar-unsigned.ipa"
+          zip -qry "$GITHUB_WORKSPACE/build/Youder-unsigned.ipa" Payload
+          unzip -t "$GITHUB_WORKSPACE/build/Youder-unsigned.ipa"
 
       - name: Upload the unsigned IPA
         uses: actions/upload-artifact@v4
         with:
-          name: eldar-unsigned-ipa
-          path: build/eldar-unsigned.ipa
+          name: youder-unsigned-ipa
+          path: build/Youder-unsigned.ipa
           if-no-files-found: error
           retention-days: 7
           compression-level: 0
