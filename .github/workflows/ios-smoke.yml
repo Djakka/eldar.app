@@ -2,6 +2,11 @@ name: Check Youder iOS launch
 
 on:
   workflow_dispatch:
+    inputs:
+      keyboard_check:
+        description: Check dismissal of the iPhone phone keyboard
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -26,6 +31,9 @@ jobs:
         with:
           node-version: "22"
           cache: npm
+      - name: Install keyboard test tools
+        if: inputs.keyboard_check
+        run: curl -fsSL https://get.maestro.mobile.dev | bash
       - name: Install dependencies and generate iOS project
         run: |
           npm ci
@@ -53,6 +61,7 @@ jobs:
           set -euo pipefail
           xcrun simctl list devices available -j > build/ios-smoke/devices.json
           udid="$(node -e 'const d=require("./build/ios-smoke/devices.json").devices;const groups=Object.entries(d).sort(([a],[b])=>b.localeCompare(a));for(const [,devices] of groups){const phone=devices.find(x=>x.isAvailable&&x.name.includes("iPhone"));if(phone){console.log(phone.udid);process.exit(0)}}process.exit(1)')"
+          echo "IOS_TEST_DEVICE=$udid" >> "$GITHUB_ENV"
           xcrun simctl boot "$udid"
           xcrun simctl bootstatus "$udid" -b
           shopt -s nullglob
@@ -72,6 +81,12 @@ jobs:
             --predicate 'process == "Youder"' > build/ios-smoke/runtime-history.log 2>&1
           ps -p "$app_pid" -o pid=,comm= > build/ios-smoke/process.txt
           kill -0 "$app_pid"
+      - name: Check phone keyboard dismissal
+        if: inputs.keyboard_check
+        run: |
+          "$HOME/.maestro/bin/maestro" --device "$IOS_TEST_DEVICE" test \
+            --debug-output build/ios-smoke/maestro \
+            .maestro/login-keyboard.yaml
       - name: Collect crash reports
         if: always()
         run: |

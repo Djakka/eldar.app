@@ -1,0 +1,25 @@
+appId: com.djakka.amv
+---
+- launchApp
+- openLink: youder://login
+- assertVisible:
+    id: login-phone
+- tapOn:
+    id: login-phone
+- inputText: "12025550161"
+- assertVisible:
+    id: login-keyboard-done
+- takeScreenshot: build/ios-smoke/phone-keyboard
+- tapOn:
+    id: login-keyboard-done
+- assertNotVisible:
+    id: login-keyboard-done
+- assertVisible: "12025550161"
+- tapOn:
+    id: login-phone
+- assertVisible:
+    id: login-keyboard-done
+- tapOn: Youder
+- assertNotVisible:
+    id: login-keyboard-done
+- takeScreenshot: build/ios-smoke/phone-keyboard-dismissed
