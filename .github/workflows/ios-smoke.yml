@@ -67,6 +67,7 @@ jobs:
           shopt -s nullglob
           apps=("$RUNNER_TEMP"/youder-simulator/Build/Products/Release-iphonesimulator/*.app)
           test "${#apps[@]}" -eq 1
+          ditto -c -k --keepParent "${apps[0]}" build/ios-smoke/Youder-simulator.zip
           xcrun simctl install "$udid" "${apps[0]}"
           xcrun simctl spawn "$udid" log stream --style compact --level debug \
             --predicate 'process == "Youder"' > build/ios-smoke/runtime.log 2>&1 &
@@ -87,6 +88,12 @@ jobs:
           "$HOME/.maestro/bin/maestro" --device "$IOS_TEST_DEVICE" test \
             --debug-output build/ios-smoke/maestro \
             .maestro/login-keyboard.yaml
+      - name: Capture the keyboard test screen
+        if: always() && inputs.keyboard_check && env.IOS_TEST_DEVICE != ''
+        run: |
+          xcrun simctl io "$IOS_TEST_DEVICE" screenshot build/ios-smoke/keyboard-test-final.png
+          xcrun simctl spawn "$IOS_TEST_DEVICE" log show --last 3m --style compact \
+            --predicate 'process == "Youder"' > build/ios-smoke/keyboard-test-runtime.log 2>&1
       - name: Collect crash reports
         if: always()
         run: |
@@ -102,4 +109,5 @@ jobs:
           name: youder-ios-launch-check
           path: build/ios-smoke/
           if-no-files-found: warn
+          include-hidden-files: true
           retention-days: 7

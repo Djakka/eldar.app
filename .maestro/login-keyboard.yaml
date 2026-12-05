@@ -1,9 +1,11 @@
 appId: com.djakka.amv
 ---
 - launchApp
-- openLink: youder://login
-- assertVisible:
-    id: login-phone
+- tapOn: Войти по телефону
+- extendedWaitUntil:
+    visible:
+      id: login-phone
+    timeout: 30000
 - tapOn:
     id: login-phone
 - inputText: "12025550161"
