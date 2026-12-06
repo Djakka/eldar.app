@@ -121,12 +121,14 @@ export default function CatalogScreen() {
           <WAIconButton
             name="add"
             label="Добавить объявление"
+            borderRadius={0}
             green
             onPress={add}
             size={46}
           />
         </View>
         <WASearch
+          borderRadius={0}
           value={search}
           onChangeText={setSearch}
           placeholder="Объявление или магазин"
@@ -136,10 +138,16 @@ export default function CatalogScreen() {
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={{ gap: 8 }}
         >
-          <WAChip label="Все" active={!type} onPress={() => setType("")} />
+          <WAChip
+            label="Все"
+            active={!type}
+            onPress={() => setType("")}
+            borderRadius={0}
+          />
           {listingTypes.map((option) => (
             <WAChip
               key={option.key}
+              borderRadius={0}
               label={option.label}
               active={type === option.key}
               onPress={() => setType(option.key)}
@@ -170,6 +178,7 @@ export default function CatalogScreen() {
             name={viewMode === "grid" ? "list-outline" : "grid-outline"}
             label={viewMode === "grid" ? "Показать списком" : "Показать сеткой"}
             size={34}
+            borderRadius={0}
             onPress={() => setViewMode(viewMode === "grid" ? "list" : "grid")}
           />
         </View>
@@ -250,7 +259,7 @@ export default function CatalogScreen() {
                 style={{
                   paddingHorizontal: 22,
                   paddingVertical: 13,
-                  borderRadius: 24,
+                  borderRadius: 0,
                   backgroundColor: colors.green,
                 }}
               >

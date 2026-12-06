@@ -72,12 +72,14 @@ export function WAIconButton({
   onPress,
   green = false,
   size = 40,
+  borderRadius = size / 2,
 }: {
   name: ComponentProps<typeof Ionicons>["name"];
   label: string;
   onPress: () => void;
   green?: boolean;
   size?: number;
+  borderRadius?: number;
 }) {
   const { wa, w } = useWhatsAppTheme();
 
@@ -90,7 +92,7 @@ export function WAIconButton({
       style={{
         width: size,
         height: size,
-        borderRadius: size / 2,
+        borderRadius,
         backgroundColor: green ? wa.green : wa.panel,
         borderWidth: green ? 0 : 1,
         borderColor: wa.line,
@@ -111,11 +113,13 @@ export function WAHeader({
   children,
   right,
   onMore,
+  moreBorderRadius,
 }: {
   title: string;
   children?: React.ReactNode;
   right?: React.ReactNode;
   onMore: () => void;
+  moreBorderRadius?: number;
 }) {
   const { wa, w } = useWhatsAppTheme();
 
@@ -137,6 +141,7 @@ export function WAHeader({
           name="ellipsis-horizontal"
           label="Меню"
           onPress={onMore}
+          borderRadius={moreBorderRadius}
         />
         <View style={[w.row, { gap: 12 }]}>{right}</View>
       </View>

@@ -47,7 +47,7 @@ export default function ListingCard({
       style={{
         width,
         backgroundColor: colors.panel,
-        borderRadius: 18,
+        borderRadius: 0,
         overflow: "hidden",
         borderWidth: 1,
         borderColor: colors.line,

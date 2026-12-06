@@ -215,8 +215,9 @@ export default function StatusesScreen() {
     );
   return (
     <View style={w.screen}>
-      <WAHeader title="Статус" onMore={menu}>
+      <WAHeader title="Статус" onMore={menu} moreBorderRadius={0}>
         <WASearch
+          borderRadius={0}
           value={search}
           onChangeText={setSearch}
           action={
@@ -242,12 +243,14 @@ export default function StatusesScreen() {
           >
             <WAChip
               label="Все категории"
+              borderRadius={0}
               active={!category}
               onPress={() => setCategory(undefined)}
             />
             {categories.map((c) => (
               <WAChip
                 key={c.id}
+                borderRadius={0}
                 label={c.name}
                 active={category === c.id}
                 onPress={() => setCategory(c.id)}
@@ -326,12 +329,14 @@ export default function StatusesScreen() {
               <WAIconButton
                 name="camera"
                 label="Снять статус"
+                borderRadius={0}
                 size={35}
                 onPress={() => beginCreate(true)}
               />
               <WAIconButton
                 name="pencil"
                 label="Настроить новый статус"
+                borderRadius={0}
                 size={35}
                 onPress={() => beginCreate()}
               />
@@ -388,9 +393,7 @@ export default function StatusesScreen() {
             />
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={
-                "Статус " + group.user.name
-              }
+              accessibilityLabel={"Статус " + group.user.name}
               onPress={() => open(group)}
               style={{
                 flex: 1,

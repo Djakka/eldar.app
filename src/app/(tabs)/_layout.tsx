@@ -70,10 +70,7 @@ export default function TabsLayout() {
         name="business"
         options={{ title: "Бизнес", tabBarIcon: icon("business-outline") }}
       />
-      <Tabs.Screen
-        name="orders"
-        options={{ title: "Заявки", tabBarIcon: icon("document-text-outline") }}
-      />
+      <Tabs.Screen name="orders" options={{ href: null }} />
       <Tabs.Screen
         name="profile"
         options={{ title: "Вы", tabBarIcon: icon("person-circle-outline") }}
