@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   AppState,
+  Alert,
+  Keyboard,
   FlatList,
   KeyboardAvoidingView,
   Modal,
@@ -27,6 +29,9 @@ import { createClientId } from "../services/clientId";
 import { Avatar, useSocialTheme } from "./social-ui";
 import ChatComposer from "./ChatComposer";
 import ChatMediaViewer, { type MediaView } from "./ChatMediaViewer";
+import BackButton from "./BackButton";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { openLocation, validCoordinates } from "../services/location";
 export default function ChatScreen({
   chatId,
   name,
@@ -37,6 +42,7 @@ export default function ChatScreen({
   isGroup?: boolean;
 }) {
   const { palette, ui } = useSocialTheme();
+  const insets = useSafeAreaInsets();
 
   const chatAPI = isGroup ? groupAPI : messageAPI;
   const [group, setGroup] = useState<GroupConversation | null>(null);
@@ -222,15 +228,37 @@ export default function ChatScreen({
       if (active.current && generation.current === started) setSending(false);
     }
   };
+  const deleteConversation = () =>
+    Alert.alert(
+      "Удалить переписку?",
+      "Переписка будет удалена у вас. У собеседника сообщения останутся.",
+      [
+        { text: "Отмена", style: "cancel" },
+        {
+          text: "Удалить",
+          style: "destructive",
+          onPress: () => {
+            void (async () => {
+              try {
+                Keyboard.dismiss();
+                await messageAPI.deleteConversation(chatId);
+                pending.current = null;
+                router.canGoBack() ? router.back() : router.replace("/");
+              } catch (error) {
+                setError(errorMessage(error, "Не удалось удалить переписку."));
+              }
+            })();
+          },
+        },
+      ],
+    );
   return (
     <KeyboardAvoidingView
       behavior={Platform.OS === "ios" ? "padding" : "height"}
       style={ui.screen}
     >
-      <View style={[ui.header, ui.row]}>
-        <TouchableOpacity onPress={() => router.back()}>
-          <Text style={ui.title}>‹</Text>
-        </TouchableOpacity>
+      <View style={[ui.header, ui.row, { paddingTop: insets.top + 8 }]}>
+        <BackButton />
         <TouchableOpacity
           style={{ flex: 1 }}
           onPress={() => {
@@ -251,8 +279,40 @@ export default function ChatScreen({
               : "Открыть профиль"}
           </Text>
         </TouchableOpacity>
-        <TouchableOpacity onPress={() => router.push("/contacts")}>
-          <Text style={{ color: palette.green }}>Контакты</Text>
+        <TouchableOpacity
+          accessibilityRole="button"
+          accessibilityLabel="Действия с чатом"
+          hitSlop={8}
+          style={{
+            minWidth: 48,
+            minHeight: 48,
+            alignItems: "center",
+            justifyContent: "center",
+          }}
+          onPress={() =>
+            Alert.alert("Чат", undefined, [
+              {
+                text: "Друзья и контакты",
+                onPress: () => router.push("/contacts"),
+              },
+              ...(!isGroup
+                ? [
+                    {
+                      text: "Удалить переписку",
+                      style: "destructive" as const,
+                      onPress: deleteConversation,
+                    },
+                  ]
+                : []),
+              { text: "Отмена", style: "cancel" },
+            ])
+          }
+        >
+          <Ionicons
+            name="ellipsis-horizontal"
+            size={26}
+            color={palette.green}
+          />
         </TouchableOpacity>
       </View>
       {!!error && <Text style={ui.error}>{error}</Text>}
@@ -262,6 +322,10 @@ export default function ChatScreen({
         <FlatList
           ref={list}
           inverted
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode={
+            Platform.OS === "ios" ? "interactive" : "on-drag"
+          }
           data={messages}
           keyExtractor={(m) => String(m.id)}
           contentContainerStyle={{ padding: 16, flexGrow: 1 }}
@@ -310,6 +374,19 @@ export default function ChatScreen({
                 )}
                 {!!m.text && (
                   <Text
+                    selectable
+                    onPress={() => {
+                      const match = m.text.match(
+                        /https:\/\/www\.google\.com\/maps\/search\/\?api=1&query=(-?[\d.]+),(-?[\d.]+)/,
+                      );
+                      const coordinates = match
+                        ? validCoordinates(match[1], match[2])
+                        : null;
+                      if (coordinates)
+                        void openLocation(coordinates).catch(() =>
+                          setError("Не удалось открыть карту."),
+                        );
+                    }}
                     style={[
                       ui.text,
                       m.is_mine && { color: palette.outgoingText },
@@ -355,12 +432,10 @@ export default function ChatScreen({
       >
         <View style={ui.screen}>
           <View style={[ui.header, ui.row]}>
-            <TouchableOpacity
+            <BackButton
               onPress={() => setShowMembers(false)}
-              accessibilityLabel="Закрыть участников"
-            >
-              <Text style={ui.title}>‹</Text>
-            </TouchableOpacity>
+              label="Закрыть участников"
+            />
             <Text style={[ui.title, { flex: 1 }]}>Участники группы</Text>
           </View>
           {!group ? (
@@ -375,9 +450,7 @@ export default function ChatScreen({
                 <View style={[ui.row, { padding: 16 }]}>
                   <Avatar person={member} />
                   <View style={{ flex: 1 }}>
-                    <Text style={ui.text}>
-                      {member.name}
-                    </Text>
+                    <Text style={ui.text}>{member.name}</Text>
                     {member.id === group.creator_id && (
                       <Text style={ui.muted}>Создатель группы</Text>
                     )}

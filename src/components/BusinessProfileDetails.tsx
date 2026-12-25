@@ -14,6 +14,7 @@ import { useSocialTheme } from "./social-ui";
 import { WAIconButton } from "./whatsapp-ui";
 import { mediaUrl } from "../services/api";
 import type { BusinessPhoto, BusinessProfile } from "../services/types";
+import { LocationSummary } from "./LocationField";
 
 const photoSections = [
   { type: "portfolio", label: "Товары и работы" },
@@ -151,6 +152,11 @@ export default function BusinessProfileDetails({
             {profile.business_description}
           </Text>
         )}
+        <LocationSummary
+          latitude={profile.location_lat}
+          longitude={profile.location_lng}
+          address={profile.address}
+        />
         {!!profile.address && (
           <View style={ui.row}>
             <Ionicons name="location-outline" size={22} color={palette.green} />

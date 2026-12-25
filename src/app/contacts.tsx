@@ -8,6 +8,8 @@ import {
   View,
 } from "react-native";
 import { router, useFocusEffect } from "expo-router";
+import { GROUPS_ENABLED } from "../config/features";
+import BackButton from "../components/BackButton";
 import { friendAPI, userAPI, errorMessage } from "../services/api";
 import { useStatusFeed } from "../contexts/StatusFeedContext";
 import StatusViewer from "../components/StatusViewer";
@@ -134,9 +136,7 @@ export default function ContactsScreen() {
     <View style={ui.screen}>
       <View style={ui.header}>
         <View style={ui.row}>
-          <TouchableOpacity onPress={() => router.back()}>
-            <Text style={[ui.title, { paddingRight: 8 }]}>‹</Text>
-          </TouchableOpacity>
+          <BackButton />
           <Text style={ui.title}>Друзья и контакты</Text>
         </View>
         <SearchField
@@ -144,14 +144,16 @@ export default function ContactsScreen() {
           onChangeText={setSearch}
           placeholder="Поиск по имени, телефону или компании"
         />
-        <TouchableOpacity
-          onPress={() => router.push("/group/create")}
-          style={ui.chip}
-        >
-          <Text style={{ color: palette.green, fontWeight: "600" }}>
-            Создать группу из друзей
-          </Text>
-        </TouchableOpacity>
+        {GROUPS_ENABLED && (
+          <TouchableOpacity
+            onPress={() => router.push("/group/create")}
+            style={ui.chip}
+          >
+            <Text style={{ color: palette.green, fontWeight: "600" }}>
+              Создать группу из друзей
+            </Text>
+          </TouchableOpacity>
+        )}
         <ScrollView horizontal contentContainerStyle={{ gap: 8 }}>
           <Chip
             label="Все контакты"

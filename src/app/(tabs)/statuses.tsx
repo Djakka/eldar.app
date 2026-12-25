@@ -1,10 +1,11 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
   AppState,
   FlatList,
   Modal,
+  Platform,
   Pressable,
   ScrollView,
   SectionList,
@@ -40,11 +41,22 @@ export default function StatusesScreen() {
   const [categories, setCategories] = useState<Category[]>([]);
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState<number>();
-  const [showCategories, setShowCategories] = useState(false);
+  const [showCategories, setShowCategories] = useState(true);
   const [showViewed, setShowViewed] = useState(true);
   const [create, setCreate] = useState(false);
   const [source, setSource] = useState<"library" | "camera">("library");
   const [manage, setManage] = useState(false);
+  const pendingManageAction = useRef<(() => void) | null>(null);
+  const finishManage = () => {
+    const action = pendingManageAction.current;
+    pendingManageAction.current = null;
+    action?.();
+  };
+  const afterManage = (action: () => void) => {
+    pendingManageAction.current = action;
+    setManage(false);
+    if (Platform.OS !== "ios") requestAnimationFrame(finishManage);
+  };
   const [editing, setEditing] = useState<StatusItem | null>(null);
   const [viewing, setViewing] = useState<StatusGroup | null>(null);
   const [viewingMine, setViewingMine] = useState(false);
@@ -141,7 +153,9 @@ export default function StatusesScreen() {
     user && mine.length
       ? {
           user,
-          statuses: mine.map((s) => ({ ...s, is_viewed: true })),
+          statuses: [...mine]
+            .sort((a, b) => a.id - b.id)
+            .map((s) => ({ ...s, is_viewed: true })),
           has_new_statuses: false,
         }
       : undefined;
@@ -226,12 +240,23 @@ export default function StatusesScreen() {
               accessibilityLabel="Фильтр по категориям"
               onPress={() => setShowCategories((value) => !value)}
               hitSlop={8}
+              style={{
+                flexDirection: "row",
+                alignItems: "center",
+                gap: 5,
+                minHeight: 40,
+              }}
             >
               <Ionicons
                 name="options-outline"
                 size={22}
                 color={category ? wa.green : wa.muted}
               />
+              <Text
+                style={{ color: category ? wa.green : wa.muted, fontSize: 14 }}
+              >
+                Фильтры
+              </Text>
             </Pressable>
           }
         />
@@ -261,6 +286,17 @@ export default function StatusesScreen() {
       </WAHeader>
       {!!(error || feed.error) && (
         <Text style={w.error}>{error || feed.error}</Text>
+      )}
+      {mine.length > 0 && (
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => setManage(true)}
+          style={{ paddingHorizontal: 20, paddingVertical: 12 }}
+        >
+          <Text style={{ color: wa.green, fontWeight: "600", fontSize: 16 }}>
+            Мои статусы · {mine.length} · Управление
+          </Text>
+        </Pressable>
       )}
       <SectionList
         sections={sections}
@@ -422,6 +458,7 @@ export default function StatusesScreen() {
       <StatusViewer
         group={viewing}
         mine={viewingMine}
+        onDeleted={saved}
         token={feed.token}
         onClose={closeViewer}
         onViewed={feed.markViewed}
@@ -438,6 +475,7 @@ export default function StatusesScreen() {
       />
       <Modal
         visible={manage}
+        onDismiss={finishManage}
         animationType="slide"
         onRequestClose={() => setManage(false)}
       >
@@ -472,10 +510,7 @@ export default function StatusesScreen() {
               name="add"
               label="Новый статус"
               green
-              onPress={() => {
-                setManage(false);
-                beginCreate();
-              }}
+              onPress={() => afterManage(() => beginCreate())}
             />
           </View>
           <FlatList
@@ -508,13 +543,14 @@ export default function StatusesScreen() {
                     }}
                     token={feed.token}
                     thumbnail
-                    onPress={() => {
-                      setManage(false);
-                      open(
-                        { user, statuses: [status], has_new_statuses: false },
-                        true,
-                      );
-                    }}
+                    onPress={() =>
+                      afterManage(() => {
+                        open(
+                          { user, statuses: [status], has_new_statuses: false },
+                          true,
+                        );
+                      })
+                    }
                   />
                   <View style={{ flex: 1, gap: 5 }}>
                     <Text style={w.text}>
@@ -533,10 +569,7 @@ export default function StatusesScreen() {
                 </View>
                 <View style={[w.row, { justifyContent: "space-between" }]}>
                   <Pressable
-                    onPress={() => {
-                      setManage(false);
-                      setEditing(status);
-                    }}
+                    onPress={() => afterManage(() => setEditing(status))}
                   >
                     <Text style={{ color: wa.green }}>Изменить видимость</Text>
                   </Pressable>

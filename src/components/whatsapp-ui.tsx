@@ -1,16 +1,10 @@
 import { useMemo, memo, type ComponentProps } from "react";
-import {
-  Pressable,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from "react-native";
+import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { Person, StatusGroup } from "../services/types";
 import { useAppTheme, type AppColors } from "../contexts/AppThemeContext";
-import StatusMediaImage from './StatusMediaImage';
+import StatusMediaImage from "./StatusMediaImage";
 const createStyles = (wa: AppColors) =>
   StyleSheet.create({
     screen: { flex: 1, backgroundColor: wa.bg },
@@ -88,10 +82,16 @@ export function WAIconButton({
       accessibilityRole="button"
       accessibilityLabel={label}
       onPress={onPress}
-      hitSlop={4}
+      hitSlop={name === "chevron-back" || name === "arrow-back" ? 10 : 4}
       style={{
-        width: size,
-        height: size,
+        width:
+          name === "chevron-back" || name === "arrow-back"
+            ? Math.max(48, size)
+            : size,
+        height:
+          name === "chevron-back" || name === "arrow-back"
+            ? Math.max(48, size)
+            : size,
         borderRadius,
         backgroundColor: green ? wa.green : wa.panel,
         borderWidth: green ? 0 : 1,
@@ -102,7 +102,13 @@ export function WAIconButton({
     >
       <Ionicons
         name={name}
-        size={size > 38 ? 24 : 19}
+        size={
+          name === "chevron-back" || name === "arrow-back"
+            ? 30
+            : size > 38
+              ? 24
+              : 19
+        }
         color={green ? wa.onAccent : wa.text}
       />
     </Pressable>
@@ -337,8 +343,7 @@ export const StatusAvatar = memo(function StatusAvatar({
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={
-        (ring ? "Посмотреть статус " : "Открыть профиль ") +
-        person.name
+        (ring ? "Посмотреть статус " : "Открыть профиль ") + person.name
       }
       onPress={onPress}
       style={{
@@ -363,7 +368,17 @@ export const StatusAvatar = memo(function StatusAvatar({
       )}
       {pieces}
       {uri ? (
-        <StatusMediaImage uri={uri} token={token} protectedMedia={!!preview} style={{ width: size - inset * 2, height: size - inset * 2, borderRadius: size / 2, backgroundColor: wa.panel }}/>
+        <StatusMediaImage
+          uri={uri}
+          token={token}
+          protectedMedia={!!preview}
+          style={{
+            width: size - inset * 2,
+            height: size - inset * 2,
+            borderRadius: size / 2,
+            backgroundColor: wa.panel,
+          }}
+        />
       ) : (
         <View
           style={{

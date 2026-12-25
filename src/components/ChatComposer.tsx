@@ -24,8 +24,13 @@ import {
 import { audioTime, mediaLabels } from "../services/chatMedia";
 import type { ChatMediaDraft } from "../services/types";
 import { useSocialTheme } from "./social-ui";
+import { chooseLibrary, preparePickedAsset } from "../services/mediaUpload";
+import { currentCoordinates, mapUrl } from "../services/location";
+import { errorMessage } from "../services/api";
+import useKeyboardVisible from "../hooks/useKeyboardVisible";
 
 const mediaChoices = [
+  { key: "location", icon: "location-outline", label: "Геолокация" },
   { key: "photo", icon: "camera-outline", label: "Снять фото" },
   { key: "video", icon: "videocam-outline", label: "Снять видео" },
   {
@@ -54,6 +59,8 @@ export default function ChatComposer({
 }) {
   const { palette, ui } = useSocialTheme();
   const insets = useSafeAreaInsets();
+  const keyboardVisible = useKeyboardVisible();
+  const pendingPick = useRef<(typeof mediaChoices)[number]["key"] | null>(null);
   const recorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
   const recording = useAudioRecorderState(recorder, 200);
   const [menu, setMenu] = useState(false);
@@ -126,6 +133,8 @@ export default function ChatComposer({
       return () => {
         focus.current++;
         setMenu(false);
+        pendingPick.current = null;
+        Keyboard.dismiss();
         if (startedAt.current !== null) void finishVoice(false);
       };
     }, [finishVoice]),
@@ -182,10 +191,19 @@ export default function ChatComposer({
     if (working.current) return;
     const version = focus.current;
     working.current = true;
-    setMenu(false);
     setBusy(true);
     setError("");
     try {
+      if (choice === "location") {
+        const coordinates = await currentCoordinates();
+        if (focus.current === version)
+          onText(
+            [text.trim(), "Моя геолокация", mapUrl(coordinates)]
+              .filter(Boolean)
+              .join("\n"),
+          );
+        return;
+      }
       if (choice !== "library" && Platform.OS !== "web") {
         const permission = await ImagePicker.requestCameraPermissionsAsync();
         if (focus.current !== version) return;
@@ -202,14 +220,16 @@ export default function ChatComposer({
               ? ["images"]
               : ["videos"],
         quality: 0.8,
+        allowsEditing: false,
         videoExportPreset: ImagePicker.VideoExportPreset.MediumQuality,
       };
       const result =
         choice === "library"
-          ? await ImagePicker.launchImageLibraryAsync(options)
+          ? await chooseLibrary(options)
           : await ImagePicker.launchCameraAsync(options);
       if (result.canceled || focus.current !== version) return;
-      const asset = result.assets[0];
+      const asset = await preparePickedAsset(result.assets[0]);
+      if (focus.current !== version) return;
       const type =
         asset.type === "video" || asset.mimeType?.startsWith("video/")
           ? "video"
@@ -227,17 +247,42 @@ export default function ChatComposer({
         mime: asset.mimeType || (type === "video" ? "video/mp4" : "image/jpeg"),
         duration_ms: asset.duration ? Math.round(asset.duration) : undefined,
       });
-    } catch {
+    } catch (error) {
       if (focus.current === version)
-        setError("Не удалось открыть камеру или галерею.");
+        setError(
+          errorMessage(
+            error,
+            "Не удалось открыть камеру или галерею. Проверьте разрешения в настройках телефона.",
+          ),
+        );
     } finally {
       working.current = false;
       setBusy(false);
     }
   };
 
+  const runPendingPick = () => {
+    const choice = pendingPick.current;
+    pendingPick.current = null;
+    if (choice) void pick(choice);
+  };
+  const chooseAttachment = (choice: (typeof mediaChoices)[number]["key"]) => {
+    if (working.current) return;
+    Keyboard.dismiss();
+    pendingPick.current = choice;
+    setMenu(false);
+    if (Platform.OS !== "ios") requestAnimationFrame(runPendingPick);
+  };
+
   return (
-    <View style={{ backgroundColor: palette.panel, padding: 12, gap: 8 }}>
+    <View
+      style={{
+        backgroundColor: palette.panel,
+        padding: 12,
+        paddingBottom: keyboardVisible ? 12 : Math.max(12, insets.bottom),
+        gap: 8,
+      }}
+    >
       {!!error && <Text style={ui.error}>{error}</Text>}
       {voice ? (
         <View style={ui.row}>
@@ -306,6 +351,17 @@ export default function ChatComposer({
             </View>
           )}
           <View style={ui.row}>
+            {keyboardVisible && (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Скрыть клавиатуру"
+                onPress={Keyboard.dismiss}
+                hitSlop={6}
+                style={{ paddingVertical: 10 }}
+              >
+                <Ionicons name="chevron-down" size={24} color={palette.green} />
+              </Pressable>
+            )}
             {!draft && (
               <Pressable
                 accessibilityRole="button"
@@ -365,6 +421,7 @@ export default function ChatComposer({
         transparent
         animationType="fade"
         onRequestClose={() => setMenu(false)}
+        onDismiss={runPendingPick}
       >
         <View
           style={{
@@ -393,7 +450,7 @@ export default function ChatComposer({
                 key={choice.key}
                 accessibilityRole="button"
                 accessibilityLabel={choice.label}
-                onPress={() => void pick(choice.key)}
+                onPress={() => chooseAttachment(choice.key)}
                 style={[ui.row, { padding: 15 }]}
               >
                 <Ionicons name={choice.icon} size={24} color={palette.green} />

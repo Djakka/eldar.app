@@ -2,10 +2,14 @@ import { useCallback, useState } from "react";
 import {
   ActivityIndicator,
   FlatList,
+  Keyboard,
+  KeyboardAvoidingView,
   Modal,
+  Platform,
   Pressable,
   ScrollView,
   Text,
+  TextInput,
   View,
   useWindowDimensions,
 } from "react-native";
@@ -21,6 +25,7 @@ import type { ListingItem, StatusGroup } from "../../services/types";
 import ListingCard from "../../components/ListingCard";
 import StatusViewer from "../../components/StatusViewer";
 import { WAChip, WAIconButton, WASearch } from "../../components/whatsapp-ui";
+import KeyboardDoneBar from "../../components/KeyboardDoneBar";
 
 const sortOptions = [
   { key: "newest", label: "Сначала новые" },
@@ -45,6 +50,13 @@ export default function CatalogScreen() {
   const [sortBy, setSortBy] = useState("newest");
   const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
   const [showSort, setShowSort] = useState(false);
+  const [showFilters, setShowFilters] = useState(false);
+  const [filters, setFilters] = useState({ city: "", min: "", max: "" });
+  const [draftFilters, setDraftFilters] = useState(filters);
+  const [filterError, setFilterError] = useState("");
+  const activeFilters =
+    [filters.city, filters.min, filters.max].filter(Boolean).length +
+    (type ? 1 : 0);
   const [viewing, setViewing] = useState<StatusGroup | null>(null);
   const [reload, setReload] = useState(0);
   const columns = viewMode === "list" ? 1 : width >= 900 ? 3 : 2;
@@ -61,6 +73,9 @@ export default function CatalogScreen() {
               search: search.trim() || undefined,
               type: type || undefined,
               sort: sortBy,
+              city: filters.city.trim() || undefined,
+              min_price: filters.min || undefined,
+              max_price: filters.max || undefined,
             });
             if (active) {
               setListings(response.data);
@@ -81,7 +96,7 @@ export default function CatalogScreen() {
         active = false;
         clearTimeout(timer);
       };
-    }, [search, type, sortBy, reload]),
+    }, [search, type, sortBy, reload, filters]),
   );
   useFocusEffect(
     useCallback(() => {
@@ -155,6 +170,31 @@ export default function CatalogScreen() {
           ))}
         </ScrollView>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Фильтры объявлений"
+            testID="listing-filters"
+            onPress={() => {
+              Keyboard.dismiss();
+              setDraftFilters(filters);
+              setFilterError("");
+              setShowFilters(true);
+            }}
+            style={{
+              flexDirection: "row",
+              alignItems: "center",
+              gap: 5,
+              paddingVertical: 10,
+              paddingHorizontal: 8,
+              borderWidth: 1,
+              borderColor: colors.line,
+            }}
+          >
+            <Ionicons name="options-outline" size={20} color={colors.green} />
+            <Text style={{ color: colors.green, fontWeight: "600" }}>
+              Фильтры{activeFilters ? ` · ${activeFilters}` : ""}
+            </Text>
+          </Pressable>
           <Text style={{ color: colors.muted, flex: 1, fontSize: 13 }}>
             Найдено {listings.length}
           </Text>
@@ -334,6 +374,200 @@ export default function CatalogScreen() {
             </Pressable>
           </View>
         </View>
+      </Modal>
+      <Modal
+        visible={showFilters}
+        animationType="slide"
+        presentationStyle="fullScreen"
+        onRequestClose={() => {
+          Keyboard.dismiss();
+          setShowFilters(false);
+        }}
+      >
+        <KeyboardAvoidingView
+          behavior={Platform.OS === "ios" ? "padding" : "height"}
+          style={{
+            flex: 1,
+            backgroundColor: colors.bg,
+            paddingTop: insets.top + 16,
+          }}
+        >
+          <ScrollView
+            keyboardShouldPersistTaps="handled"
+            keyboardDismissMode="on-drag"
+            contentContainerStyle={{ padding: 20, gap: 18 }}
+          >
+            <Text
+              style={{ color: colors.text, fontSize: 26, fontWeight: "700" }}
+            >
+              Фильтры объявлений
+            </Text>
+            <Text style={{ color: colors.muted }}>Тип объявления</Text>
+            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+              <WAChip
+                label="Все"
+                active={!type}
+                onPress={() => setType("")}
+                borderRadius={0}
+              />
+              {listingTypes.map((option) => (
+                <WAChip
+                  key={option.key}
+                  label={option.label}
+                  active={type === option.key}
+                  onPress={() => setType(option.key)}
+                  borderRadius={0}
+                />
+              ))}
+            </View>
+            <Text style={{ color: colors.muted }}>Город</Text>
+            <TextInput
+              accessibilityLabel="Город в фильтре"
+              value={draftFilters.city}
+              onChangeText={(city) =>
+                setDraftFilters((current) => ({ ...current, city }))
+              }
+              style={{
+                backgroundColor: colors.field,
+                color: colors.text,
+                padding: 14,
+                fontSize: 17,
+              }}
+              placeholder="Любой город"
+              placeholderTextColor={colors.muted}
+            />
+            <Text style={{ color: colors.muted }}>Цена, ₽</Text>
+            <View style={{ flexDirection: "row", gap: 10 }}>
+              {(
+                [
+                  ["min", "От"],
+                  ["max", "До"],
+                ] as const
+              ).map(([key, placeholder]) => (
+                <TextInput
+                  key={key}
+                  accessibilityLabel={`Цена ${placeholder.toLowerCase()}`}
+                  value={draftFilters[key]}
+                  onChangeText={(value) =>
+                    setDraftFilters((current) => ({
+                      ...current,
+                      [key]: value.replace(",", "."),
+                    }))
+                  }
+                  keyboardType="decimal-pad"
+                  inputAccessoryViewID={
+                    Platform.OS === "ios"
+                      ? "catalog-filter-keyboard"
+                      : undefined
+                  }
+                  maxLength={13}
+                  placeholder={placeholder}
+                  placeholderTextColor={colors.muted}
+                  style={{
+                    flex: 1,
+                    backgroundColor: colors.field,
+                    color: colors.text,
+                    padding: 14,
+                    fontSize: 17,
+                  }}
+                />
+              ))}
+            </View>
+            <Text style={{ color: colors.muted }}>Сортировка</Text>
+            {sortOptions.map((option) => (
+              <Pressable
+                key={option.key}
+                onPress={() => setSortBy(option.key)}
+                style={{
+                  paddingVertical: 12,
+                  flexDirection: "row",
+                  justifyContent: "space-between",
+                }}
+              >
+                <Text style={{ color: colors.text }}>{option.label}</Text>
+                {sortBy === option.key && (
+                  <Ionicons name="checkmark" size={22} color={colors.green} />
+                )}
+              </Pressable>
+            ))}
+          </ScrollView>
+          {!!filterError && (
+            <Text style={{ color: colors.errorText, padding: 16 }}>
+              {filterError}
+            </Text>
+          )}
+          <View
+            style={{
+              padding: 20,
+              paddingBottom: Math.max(20, insets.bottom),
+              gap: 12,
+            }}
+          >
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => {
+                const { min, max } = draftFilters;
+                if (
+                  (min &&
+                    (!/^\d+(\.\d{1,2})?$/.test(min) ||
+                      Number(min) > 9999999999.99)) ||
+                  (max &&
+                    (!/^\d+(\.\d{1,2})?$/.test(max) ||
+                      Number(max) > 9999999999.99))
+                ) {
+                  setFilterError("Укажите корректные цены.");
+                  return;
+                }
+                if (min && max && Number(max) < Number(min)) {
+                  setFilterError("Цена «до» должна быть не меньше цены «от».");
+                  return;
+                }
+                Keyboard.dismiss();
+                setFilters(draftFilters);
+                setShowFilters(false);
+              }}
+              style={{
+                padding: 16,
+                alignItems: "center",
+                backgroundColor: colors.green,
+              }}
+            >
+              <Text
+                style={{
+                  color: colors.onAccent,
+                  fontWeight: "600",
+                  fontSize: 17,
+                }}
+              >
+                Показать объявления
+              </Text>
+            </Pressable>
+            <Pressable
+              onPress={() => {
+                Keyboard.dismiss();
+                const empty = { city: "", min: "", max: "" };
+                setFilters(empty);
+                setDraftFilters(empty);
+                setType("");
+                setSortBy("newest");
+                setShowFilters(false);
+              }}
+              style={{ padding: 10, alignItems: "center" }}
+            >
+              <Text style={{ color: colors.green }}>Сбросить фильтры</Text>
+            </Pressable>
+            <Pressable
+              onPress={() => {
+                Keyboard.dismiss();
+                setShowFilters(false);
+              }}
+              style={{ padding: 10, alignItems: "center" }}
+            >
+              <Text style={{ color: colors.muted }}>Закрыть</Text>
+            </Pressable>
+          </View>
+          <KeyboardDoneBar id="catalog-filter-keyboard" />
+        </KeyboardAvoidingView>
       </Modal>
       <StatusViewer
         group={viewing}

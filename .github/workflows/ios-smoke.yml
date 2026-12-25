@@ -7,6 +7,10 @@ on:
         description: Check dismissal of the iPhone phone keyboard
         type: boolean
         default: false
+      media_check:
+        description: Check gallery, media preparation, back swipe, keyboard and filters
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -18,6 +22,7 @@ jobs:
     env:
       CI: "1"
       EXPO_NO_TELEMETRY: "1"
+      MAESTRO_CLI_NO_ANALYTICS: "1"
       EXPO_PUBLIC_API_URL: https://151.248.122.155/api
       DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
     defaults:
@@ -32,7 +37,7 @@ jobs:
           node-version: "22"
           cache: npm
       - name: Install keyboard test tools
-        if: inputs.keyboard_check
+        if: inputs.keyboard_check || inputs.media_check
         run: curl -fsSL https://get.maestro.mobile.dev | bash
       - name: Install dependencies and generate iOS project
         run: |
@@ -69,6 +74,11 @@ jobs:
           test "${#apps[@]}" -eq 1
           ditto -c -k --keepParent "${apps[0]}" build/ios-smoke/Youder-simulator.zip
           xcrun simctl install "$udid" "${apps[0]}"
+          if [ "${{ inputs.media_check }}" = "true" ]; then
+            cp assets/images/youder-icon.png build/ios-smoke/qa-one.png
+            cp assets/images/youder-icon.png build/ios-smoke/qa-two.png
+            xcrun simctl addmedia "$udid" build/ios-smoke/qa-one.png build/ios-smoke/qa-two.png
+          fi
           xcrun simctl spawn "$udid" log stream --style compact --level debug \
             --predicate 'process == "Youder"' > build/ios-smoke/runtime.log 2>&1 &
           logger_pid=$!
@@ -89,11 +99,23 @@ jobs:
             --debug-output build/ios-smoke/maestro \
             .maestro/login-keyboard.yaml
       - name: Capture the keyboard test screen
-        if: always() && inputs.keyboard_check && env.IOS_TEST_DEVICE != ''
+        if: always() && (inputs.keyboard_check || inputs.media_check) && env.IOS_TEST_DEVICE != ''
         run: |
           xcrun simctl io "$IOS_TEST_DEVICE" screenshot build/ios-smoke/keyboard-test-final.png
           xcrun simctl spawn "$IOS_TEST_DEVICE" log show --last 3m --style compact \
             --predicate 'process == "Youder"' > build/ios-smoke/keyboard-test-runtime.log 2>&1
+      - name: Check media and navigation
+        if: inputs.media_check
+        run: |
+          "$HOME/.maestro/bin/maestro" --device "$IOS_TEST_DEVICE" test \
+            --debug-output build/ios-smoke/maestro-media \
+            .maestro/media-picker.yaml
+      - name: Capture the media test screen
+        if: always() && inputs.media_check && env.IOS_TEST_DEVICE != ''
+        run: |
+          xcrun simctl io "$IOS_TEST_DEVICE" screenshot build/ios-smoke/media-test-final.png
+          xcrun simctl spawn "$IOS_TEST_DEVICE" log show --last 3m --style compact \
+            --predicate 'process == "Youder"' > build/ios-smoke/media-test-runtime.log 2>&1
       - name: Collect crash reports
         if: always()
         run: |

@@ -8,6 +8,7 @@ import { StatusFeedProvider } from "../contexts/StatusFeedContext";
 import { AuthProvider, useAuth } from "../contexts/AuthContext";
 import { errorMessage } from "../services/api";
 import { useSocialTheme } from "../components/social-ui";
+import { GROUPS_ENABLED } from "../config/features";
 function AppContent() {
   const { palette, ui } = useSocialTheme();
 
@@ -66,6 +67,9 @@ function AppContent() {
     <Stack
       screenOptions={{
         headerShown: false,
+        gestureEnabled: true,
+        fullScreenGestureEnabled: true,
+        animation: "slide_from_right",
         contentStyle: { backgroundColor: palette.bg },
       }}
     >
@@ -78,9 +82,11 @@ function AppContent() {
         <Stack.Screen name="contacts" />
         <Stack.Screen name="listing/create" />
         <Stack.Screen name="chat/[userId]" />
+        <Stack.Screen name="profile/[userId]" />
+      </Stack.Protected>
+      <Stack.Protected guard={!!user && GROUPS_ENABLED}>
         <Stack.Screen name="group/create" />
         <Stack.Screen name="group/[groupId]" />
-        <Stack.Screen name="profile/[userId]" />
       </Stack.Protected>
     </Stack>
   );

@@ -2,7 +2,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
   AppState,
+  Alert,
   Modal,
+  PanResponder,
   Pressable,
   Text,
   View,
@@ -12,8 +14,8 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useEventListener } from "expo";
 import { useVideoPlayer, VideoView } from "expo-video";
 import Ionicons from "@expo/vector-icons/Ionicons";
-import StatusMediaImage from './StatusMediaImage';
-import { mediaUrl, statusAPI } from "../services/api";
+import StatusMediaImage from "./StatusMediaImage";
+import { errorMessage, mediaUrl, statusAPI } from "../services/api";
 import type { StatusGroup } from "../services/types";
 import { StatusAvatar, ago, useWhatsAppTheme } from "./whatsapp-ui";
 function VideoStatus({
@@ -73,12 +75,14 @@ export default function StatusViewer({
   mine,
   onClose,
   onViewed,
+  onDeleted,
 }: {
   group: StatusGroup | null;
   token: string;
   mine: boolean;
   onClose: () => void;
   onViewed?: (id: number) => void;
+  onDeleted?: (id: number) => void;
 }) {
   const { wa, w } = useWhatsAppTheme();
 
@@ -91,6 +95,8 @@ export default function StatusViewer({
     value: number;
   }>({ id: null, value: 0 });
   const [held, setHeld] = useState(false);
+  const [confirming, setConfirming] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const [foreground, setForeground] = useState(
     AppState.currentState === "active",
   );
@@ -131,9 +137,67 @@ export default function StatusViewer({
     if (index + 1 < group.statuses.length) setIndex((value) => value + 1);
     else onClose();
   }, [group, index, onClose]);
-  const prev = () => {
+  const prev = useCallback(() => {
     if (index > 0) setIndex((value) => value - 1);
     else setProgress(0);
+  }, [index, setProgress]);
+  const swipe = useMemo(
+    () =>
+      PanResponder.create({
+        onMoveShouldSetPanResponderCapture: (_, gesture) =>
+          Math.abs(gesture.dx) > 22 || Math.abs(gesture.dy) > 22,
+        onPanResponderGrant: () => setHeld(true),
+        onPanResponderRelease: (_, gesture) => {
+          setHeld(false);
+          if (
+            Math.abs(gesture.dy) > 80 &&
+            Math.abs(gesture.dy) > Math.abs(gesture.dx)
+          )
+            onClose();
+          else if (gesture.dx < -65) next();
+          else if (gesture.dx > 65) {
+            if (index === 0) onClose();
+            else prev();
+          }
+        },
+        onPanResponderTerminate: () => setHeld(false),
+      }),
+    [next, prev, onClose, index],
+  );
+  const remove = () => {
+    if (!current || deleting) return;
+    setConfirming(true);
+    Alert.alert(
+      "Удалить статус?",
+      "Фото или видео будет удалено.",
+      [
+        {
+          text: "Отмена",
+          style: "cancel",
+          onPress: () => setConfirming(false),
+        },
+        {
+          text: "Удалить",
+          style: "destructive",
+          onPress: () => {
+            void (async () => {
+              setDeleting(true);
+              try {
+                await statusAPI.delete(current.id);
+                onDeleted?.(current.id);
+                onClose();
+              } catch (error) {
+                setError(errorMessage(error, "Не удалось удалить статус."));
+              } finally {
+                setDeleting(false);
+                setConfirming(false);
+              }
+            })();
+          },
+        },
+      ],
+      { cancelable: true, onDismiss: () => setConfirming(false) },
+    );
   };
   useEffect(() => {
     if (!current || mine || !ready) return;
@@ -156,16 +220,33 @@ export default function StatusViewer({
       current.type === "video" ||
       !ready ||
       held ||
+      confirming ||
+      deleting ||
       !foreground ||
       error
     )
       return;
     const timer = setInterval(
-      () => setProgress((value) => Math.min(1, value + 0.01)),
+      () =>
+        setProgress((value) =>
+          Math.min(
+            1,
+            value + 0.1 / Math.max(3, Math.min(30, current.duration || 8)),
+          ),
+        ),
       100,
     );
     return () => clearInterval(timer);
-  }, [current?.id, current?.type, ready, held, foreground, error]);
+  }, [
+    current?.id,
+    current?.type,
+    ready,
+    held,
+    confirming,
+    deleting,
+    foreground,
+    error,
+  ]);
   useEffect(() => {
     if (progress >= 1 && current?.type !== "video") next();
   }, [progress, current?.type, next]);
@@ -192,6 +273,7 @@ export default function StatusViewer({
                 gap: 13,
                 paddingBottom: 10,
                 zIndex: 2,
+                backgroundColor: "rgba(0,0,0,0.35)",
               }}
             >
               <View style={[w.row, { gap: 4 }]}>
@@ -214,7 +296,7 @@ export default function StatusViewer({
                           : position === index
                             ? progress * 100 + "%"
                             : "0%") as DimensionValue,
-                        backgroundColor: wa.text,
+                        backgroundColor: "#fff",
                       }}
                     />
                   </View>
@@ -224,45 +306,101 @@ export default function StatusViewer({
                 <StatusAvatar person={group.user} size={40} onPress={onClose} />
                 <View style={{ flex: 1, gap: 3 }}>
                   <Text
-                    style={{ color: wa.text, fontWeight: "600", fontSize: 16 }}
+                    style={{ color: "#fff", fontWeight: "600", fontSize: 16 }}
                   >
-                    {mine
-                      ? "Мой статус"
-                      : group.user.name}
+                    {mine ? "Мой статус" : group.user.name}
                   </Text>
-                  <Text style={{ color: wa.muted, fontSize: 12 }}>
+                  <Text style={{ color: "#dde6ec", fontSize: 12 }}>
                     {ago(current.created_at)}
                   </Text>
                 </View>
+                {mine && (
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Удалить текущий статус"
+                    testID="delete-status"
+                    disabled={deleting}
+                    onPress={remove}
+                    style={{
+                      width: 48,
+                      height: 48,
+                      alignItems: "center",
+                      justifyContent: "center",
+                    }}
+                  >
+                    {deleting ? (
+                      <ActivityIndicator color="#fff" />
+                    ) : (
+                      <Ionicons name="trash-outline" size={26} color="#fff" />
+                    )}
+                  </Pressable>
+                )}
                 <Pressable
                   accessibilityRole="button"
                   accessibilityLabel="Закрыть статус"
                   onPress={onClose}
                   hitSlop={14}
+                  style={{
+                    width: 48,
+                    height: 48,
+                    alignItems: "center",
+                    justifyContent: "center",
+                  }}
                 >
-                  <Ionicons name="close" color={wa.text} size={28} />
+                  <Ionicons name="close" color="#fff" size={30} />
                 </Pressable>
               </View>
             </View>
             {!!error && (
-              <Text accessibilityRole="alert" style={w.error}>
+              <Text
+                accessibilityRole="alert"
+                style={[
+                  w.error,
+                  {
+                    position: "absolute",
+                    top: insets.top + 105,
+                    left: 0,
+                    right: 0,
+                    zIndex: 4,
+                  },
+                ]}
+              >
                 {error}
               </Text>
             )}
-            <View style={{ flex: 1, justifyContent: "center" }}>
-              {current.type === "video" ? (token ? (
-                <VideoStatus
+            <View
+              {...swipe.panHandlers}
+              style={{
+                position: "absolute",
+                inset: 0,
+                justifyContent: "center",
+              }}
+            >
+              {current.type === "video" ? (
+                token ? (
+                  <VideoStatus
+                    key={current.id}
+                    uri={current.media_url}
+                    token={token}
+                    paused={held || confirming || deleting || !foreground}
+                    onEnd={next}
+                    onReady={readyMedia}
+                    onProgress={setProgress}
+                    onError={mediaError}
+                  />
+                ) : (
+                  <ActivityIndicator color={wa.text} />
+                )
+              ) : (
+                <StatusMediaImage
                   key={current.id}
                   uri={current.media_url}
                   token={token}
-                  paused={held || !foreground}
-                  onEnd={next}
-                  onReady={readyMedia}
-                  onProgress={setProgress}
+                  style={{ flex: 1, width: "100%" }}
+                  contentFit="cover"
+                  onLoad={readyMedia}
                   onError={mediaError}
                 />
-              ) : <ActivityIndicator color={wa.text}/>) : (
-                <StatusMediaImage key={current.id} uri={current.media_url} token={token} style={{ flex: 1, width: '100%' }} contentFit="contain" onLoad={readyMedia} onError={mediaError}/>
               )}
               {!ready && !error && (
                 <ActivityIndicator
@@ -303,6 +441,12 @@ export default function StatusViewer({
             <View
               style={{
                 paddingHorizontal: 24,
+                position: "absolute",
+                left: 0,
+                right: 0,
+                bottom: 0,
+                zIndex: 2,
+                backgroundColor: "rgba(0,0,0,0.35)",
                 paddingTop: 12,
                 paddingBottom: Math.max(20, insets.bottom + 10),
                 gap: 10,
@@ -312,7 +456,7 @@ export default function StatusViewer({
               {!!current.caption && (
                 <Text
                   style={{
-                    color: wa.text,
+                    color: "#fff",
                     fontSize: 17,
                     lineHeight: 24,
                     textAlign: "center",
@@ -322,7 +466,7 @@ export default function StatusViewer({
                 </Text>
               )}
               {current.categories.length > 0 && (
-                <Text style={{ color: wa.muted, fontSize: 12 }}>
+                <Text style={{ color: "#dde6ec", fontSize: 12 }}>
                   {current.categories.map((c) => c.name).join(" · ")}
                 </Text>
               )}

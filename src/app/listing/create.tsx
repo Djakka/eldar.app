@@ -2,6 +2,7 @@ import { useCallback, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Image,
+  Keyboard,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -22,6 +23,15 @@ import { createClientId } from "../../services/clientId";
 import { listingTypes } from "../../services/listings";
 import { WAChip, WAIconButton } from "../../components/whatsapp-ui";
 import { useSocialTheme } from "../../components/social-ui";
+import {
+  appendMedia,
+  chooseLibrary,
+  preparePickedAsset,
+} from "../../services/mediaUpload";
+import LocationField from "../../components/LocationField";
+import PhotoGallery from "../../components/PhotoGallery";
+import { validCoordinates } from "../../services/location";
+import KeyboardDoneBar from "../../components/KeyboardDoneBar";
 
 export default function CreateListingScreen() {
   const { colors } = useAppTheme();
@@ -33,7 +43,13 @@ export default function CreateListingScreen() {
   const [price, setPrice] = useState("");
   const [city, setCity] = useState("");
   const [type, setType] = useState("sell");
-  const [asset, setAsset] = useState<ImagePicker.ImagePickerAsset | null>(null);
+  const [assets, setAssets] = useState<ImagePicker.ImagePickerAsset[]>([]);
+  const asset = assets[0] || null;
+  const [picking, setPicking] = useState(false);
+  const pickLock = useRef(false);
+  const [previewIndex, setPreviewIndex] = useState<number | null>(null);
+  const [address, setAddress] = useState("");
+  const [point, setPoint] = useState({ latitude: "", longitude: "" });
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [storeName, setStoreName] = useState<string | null>(null);
@@ -81,31 +97,62 @@ export default function CreateListingScreen() {
   const inputStyle = {
     backgroundColor: colors.field,
     color: colors.text,
-    borderRadius: 14,
+    borderRadius: 0,
     padding: 14,
     fontSize: 16,
   };
 
   const pickPhoto = async () => {
+    if (pickLock.current || saving) return;
+    if (assets.length >= 10) {
+      setError(
+        "Можно добавить до 10 фотографий. Удалите лишнюю, чтобы выбрать другую.",
+      );
+      return;
+    }
+    pickLock.current = true;
+    setPicking(true);
+    Keyboard.dismiss();
     try {
-      const result = await ImagePicker.launchImageLibraryAsync({
+      const result = await chooseLibrary({
         mediaTypes: ["images"],
-        allowsEditing: true,
-        quality: 0.8,
+        allowsEditing: false,
+        allowsMultipleSelection: true,
+        orderedSelection: true,
+        selectionLimit: 10 - assets.length,
       });
       if (result.canceled || !result.assets[0]) return;
-      if ((result.assets[0].fileSize || 0) > 5 * 1024 * 1024) {
-        setError("Выберите фотографию размером до 5 МБ.");
-        return;
+      const photos: ImagePicker.ImagePickerAsset[] = [];
+      for (const original of result.assets.slice(0, 10 - assets.length)) {
+        const photo = await preparePickedAsset(original);
+        if ((photo.fileSize || photo.file?.size || 0) > 5 * 1024 * 1024)
+          throw new Error("Выберите фотографию размером до 5 МБ.");
+        photos.push(photo);
       }
-      setAsset(result.assets[0]);
+      setAssets((current) => [...current, ...photos].slice(0, 10));
       setError("");
-    } catch {
-      setError("Не удалось выбрать фотографию. Попробуйте ещё раз.");
+    } catch (error) {
+      setError(
+        errorMessage(
+          error,
+          "Не удалось выбрать фотографию. Попробуйте ещё раз.",
+        ),
+      );
+    } finally {
+      pickLock.current = false;
+      setPicking(false);
     }
   };
   const publish = async () => {
+    Keyboard.dismiss();
     if (lock.current || !storeName) return;
+    if (
+      (point.latitude || point.longitude) &&
+      !validCoordinates(point.latitude, point.longitude)
+    ) {
+      setError("Укажите корректные широту и долготу или уберите геолокацию.");
+      return;
+    }
     if (!title.trim()) {
       setError("Введите название объявления.");
       return;
@@ -124,7 +171,9 @@ export default function CreateListingScreen() {
       amount,
       city.trim(),
       type,
-      asset?.uri,
+      assets.map((value) => value.uri),
+      address.trim(),
+      point,
     ]);
     if (pending.current?.payload !== payload)
       pending.current = { payload, id: createClientId() };
@@ -135,21 +184,13 @@ export default function CreateListingScreen() {
       data.append("city", city.trim());
       data.append("type", type);
       data.append("client_id", pending.current.id);
-      if (amount) data.append("price", amount);
-      if (asset) {
-        if (Platform.OS === "web")
-          data.append(
-            "image",
-            asset.file || (await (await fetch(asset.uri)).blob()),
-            asset.fileName || "listing.jpg",
-          );
-        else
-          data.append("image", {
-            uri: asset.uri,
-            name: asset.fileName || "listing.jpg",
-            type: asset.mimeType || "image/jpeg",
-          } as any);
+      data.append("address", address.trim());
+      if (validCoordinates(point.latitude, point.longitude)) {
+        data.append("location_lat", point.latitude);
+        data.append("location_lng", point.longitude);
       }
+      if (amount) data.append("price", amount);
+      for (const photo of assets) await appendMedia(data, "images[]", photo);
       const response = await listingsAPI.create(data);
       if (active.current)
         router.replace({
@@ -233,6 +274,7 @@ export default function CreateListingScreen() {
       ) : (
         <ScrollView
           keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
           contentContainerStyle={{
             padding: 16,
             paddingBottom: 32,
@@ -253,12 +295,12 @@ export default function CreateListingScreen() {
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Добавить фотографию объявления"
-            disabled={saving}
+            disabled={saving || picking}
             onPress={() => void pickPhoto()}
             style={{
               height: 210,
               backgroundColor: colors.field,
-              borderRadius: 18,
+              borderRadius: 0,
               alignItems: "center",
               justifyContent: "center",
               overflow: "hidden",
@@ -269,7 +311,7 @@ export default function CreateListingScreen() {
               <Image
                 source={{ uri: asset.uri }}
                 style={{ width: "100%", height: "100%" }}
-                resizeMode="cover"
+                resizeMode="contain"
               />
             ) : (
               <>
@@ -279,27 +321,89 @@ export default function CreateListingScreen() {
                   color={colors.green}
                 />
                 <Text style={{ color: colors.text, fontWeight: "600" }}>
-                  Добавить фотографию
+                  Добавить до 10 фотографий
                 </Text>
                 <Text style={{ color: colors.muted, fontSize: 12 }}>
-                  Необязательно · до 5 МБ
+                  Без обрезки · до 5 МБ на фото
                 </Text>
               </>
             )}
           </Pressable>
+          {picking && <ActivityIndicator color={colors.green} />}
+          <Text style={{ color: colors.muted }}>
+            Выбрано {assets.length} из 10 · первое фото — обложка
+          </Text>
+          {assets.length > 0 && (
+            <ScrollView horizontal contentContainerStyle={{ gap: 12 }}>
+              {assets.map((photo, index) => (
+                <View key={photo.uri + index} style={{ width: 110, gap: 5 }}>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={`Посмотреть фото ${index + 1}`}
+                    onPress={() => {
+                      Keyboard.dismiss();
+                      setPreviewIndex(index);
+                    }}
+                  >
+                    <Image
+                      source={{ uri: photo.uri }}
+                      style={{
+                        width: 110,
+                        height: 110,
+                        backgroundColor: colors.field,
+                      }}
+                      resizeMode="contain"
+                    />
+                  </Pressable>
+                  <Pressable
+                    disabled={saving || picking}
+                    onPress={() =>
+                      setAssets((current) =>
+                        current.filter((_, position) => position !== index),
+                      )
+                    }
+                    style={{ paddingVertical: 8 }}
+                  >
+                    <Text style={{ color: colors.danger }}>
+                      Убрать {index + 1}
+                    </Text>
+                  </Pressable>
+                  {index > 0 && (
+                    <Pressable
+                      disabled={saving || picking}
+                      onPress={() =>
+                        setAssets((current) => [
+                          current[index],
+                          ...current.filter(
+                            (_, position) => position !== index,
+                          ),
+                        ])
+                      }
+                      style={{ paddingVertical: 8 }}
+                    >
+                      <Text style={{ color: colors.green }}>На обложку</Text>
+                    </Pressable>
+                  )}
+                </View>
+              ))}
+            </ScrollView>
+          )}
           {asset && (
             <Pressable
               disabled={saving}
               accessibilityRole="button"
-              onPress={() => setAsset(null)}
+              onPress={() => setAssets([])}
             >
-              <Text style={{ color: colors.danger }}>Удалить фотографию</Text>
+              <Text style={{ color: colors.danger }}>
+                Убрать все фотографии
+              </Text>
             </Pressable>
           )}
           <View style={{ flexDirection: "row", gap: 8 }}>
             {listingTypes.map((option) => (
               <WAChip
                 key={option.key}
+                borderRadius={0}
                 label={option.label}
                 active={type === option.key}
                 onPress={() => {
@@ -350,6 +454,9 @@ export default function CreateListingScreen() {
               onChangeText={setPrice}
               editable={!saving}
               keyboardType="decimal-pad"
+              inputAccessoryViewID={
+                Platform.OS === "ios" ? "listing-create-keyboard" : undefined
+              }
               maxLength={13}
               placeholder="Оставьте пустым, если договорная"
               placeholderTextColor={colors.muted}
@@ -388,6 +495,29 @@ export default function CreateListingScreen() {
               объявлениях.
             </Text>
           </Pressable>
+          <View style={{ gap: 8 }}>
+            <Text style={{ color: colors.text, fontWeight: "600" }}>
+              Адрес объявления
+            </Text>
+            <TextInput
+              accessibilityLabel="Адрес объявления"
+              value={address}
+              onChangeText={setAddress}
+              editable={!saving}
+              maxLength={255}
+              placeholder="Если отличается от адреса магазина"
+              placeholderTextColor={colors.muted}
+              style={inputStyle}
+            />
+          </View>
+          <LocationField
+            latitude={point.latitude}
+            longitude={point.longitude}
+            disabled={saving}
+            onChange={(latitude, longitude) =>
+              setPoint({ latitude, longitude })
+            }
+          />
           {!!error && (
             <Text
               accessibilityRole="alert"
@@ -404,11 +534,11 @@ export default function CreateListingScreen() {
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Опубликовать объявление"
-            disabled={saving || !title.trim()}
+            disabled={saving || picking || !title.trim()}
             onPress={() => void publish()}
             style={{
               padding: 17,
-              borderRadius: 26,
+              borderRadius: 0,
               backgroundColor: colors.green,
               alignItems: "center",
               opacity: saving || !title.trim() ? 0.5 : 1,
@@ -430,6 +560,12 @@ export default function CreateListingScreen() {
           </Pressable>
         </ScrollView>
       )}
+      <PhotoGallery
+        images={assets.map((photo) => photo.uri)}
+        index={previewIndex}
+        onClose={() => setPreviewIndex(null)}
+      />
+      <KeyboardDoneBar id="listing-create-keyboard" />
     </KeyboardAvoidingView>
   );
 }

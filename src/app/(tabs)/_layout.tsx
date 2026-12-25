@@ -60,11 +60,19 @@ export default function TabsLayout() {
       />
       <Tabs.Screen
         name="statuses"
-        options={{ title: "Статус", tabBarIcon: icon("radio-outline") }}
+        options={{
+          title: "Статус",
+          tabBarIcon: icon("radio-outline"),
+          tabBarButtonTestID: "tab-statuses",
+        }}
       />
       <Tabs.Screen
         name="catalog"
-        options={{ title: "Каталог", tabBarIcon: icon("grid-outline") }}
+        options={{
+          title: "Каталог",
+          tabBarIcon: icon("grid-outline"),
+          tabBarButtonTestID: "tab-catalog",
+        }}
       />
       <Tabs.Screen
         name="business"

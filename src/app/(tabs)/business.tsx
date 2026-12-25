@@ -2,6 +2,7 @@ import { useCallback, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
+  Keyboard,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -17,6 +18,7 @@ import * as ImagePicker from "expo-image-picker";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useAuth } from "../../contexts/AuthContext";
 import BusinessProfileDetails from "../../components/BusinessProfileDetails";
+import LocationField from "../../components/LocationField";
 import { useSocialTheme } from "../../components/social-ui";
 import { businessAPI, errorMessage } from "../../services/api";
 import type {
@@ -96,13 +98,16 @@ export default function BusinessScreen() {
     if (!profile) return;
     setFormError("");
     setForm(
-      Object.fromEntries(
-        fields.map(({ key }) => [key, profile[key] || ""]),
-      ) as BusinessFields,
+      Object.fromEntries([
+        ...fields.map(({ key }) => [key, String(profile[key] || "")]),
+        ["location_lat", String(profile.location_lat ?? "")],
+        ["location_lng", String(profile.location_lng ?? "")],
+      ]) as BusinessFields,
     );
   };
 
   const save = async () => {
+    Keyboard.dismiss();
     if (!form || lock.current) return;
     if (!form.business_name.trim()) {
       setFormError("Укажите название магазина.");
@@ -377,6 +382,21 @@ export default function BusinessScreen() {
                     />
                   </View>
                 ))}
+                <LocationField
+                  latitude={form.location_lat || ""}
+                  longitude={form.location_lng || ""}
+                  disabled={busy}
+                  onChange={(latitude, longitude) =>
+                    setForm(
+                      (current) =>
+                        current && {
+                          ...current,
+                          location_lat: latitude,
+                          location_lng: longitude,
+                        },
+                    )
+                  }
+                />
               </ScrollView>
               {!!formError && (
                 <Text accessibilityRole="alert" style={ui.error}>

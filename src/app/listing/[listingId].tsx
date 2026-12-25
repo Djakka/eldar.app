@@ -18,6 +18,8 @@ import { formatListingPrice, listingTypes } from "../../services/listings";
 import type { ListingItem, StatusGroup } from "../../services/types";
 import { StatusAvatar, WAIconButton } from "../../components/whatsapp-ui";
 import StatusViewer from "../../components/StatusViewer";
+import PhotoGallery from "../../components/PhotoGallery";
+import { LocationSummary } from "../../components/LocationField";
 
 export default function ListingDetailsScreen() {
   const { listingId } = useLocalSearchParams<{ listingId: string }>();
@@ -30,6 +32,14 @@ export default function ListingDetailsScreen() {
   const [error, setError] = useState("");
   const [reload, setReload] = useState(0);
   const [viewing, setViewing] = useState<StatusGroup | null>(null);
+  const [photoIndex, setPhotoIndex] = useState<number | null>(null);
+  const photos = (
+    listing?.images?.length
+      ? listing.images
+      : listing?.image
+        ? [listing.image]
+        : []
+  ).map(mediaUrl);
   useFocusEffect(
     useCallback(() => {
       let active = true;
@@ -148,16 +158,59 @@ export default function ListingDetailsScreen() {
               alignSelf: "center",
             }}
           >
-            {listing.image ? (
-              <Image
-                source={{ uri: mediaUrl(listing.image) }}
-                style={{
-                  width: "100%",
-                  aspectRatio: 4 / 3,
-                  backgroundColor: colors.field,
-                }}
-                resizeMode="contain"
-              />
+            {photos.length ? (
+              <View>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Посмотреть фотографии объявления"
+                  onPress={() => setPhotoIndex(0)}
+                >
+                  <Image
+                    source={{ uri: photos[0] }}
+                    style={{
+                      width: "100%",
+                      aspectRatio: 4 / 3,
+                      backgroundColor: colors.field,
+                    }}
+                    resizeMode="contain"
+                  />
+                  <Text
+                    style={{
+                      color: colors.text,
+                      backgroundColor: colors.panel,
+                      padding: 12,
+                      textAlign: "center",
+                    }}
+                  >
+                    Фото 1 из {photos.length} · Нажмите для просмотра
+                  </Text>
+                </Pressable>
+                {photos.length > 1 && (
+                  <ScrollView
+                    horizontal
+                    contentContainerStyle={{ gap: 8, padding: 12 }}
+                  >
+                    {photos.map((uri, index) => (
+                      <Pressable
+                        key={uri + index}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Фото ${index + 1} объявления`}
+                        onPress={() => setPhotoIndex(index)}
+                      >
+                        <Image
+                          source={{ uri }}
+                          style={{
+                            width: 82,
+                            height: 82,
+                            backgroundColor: colors.field,
+                          }}
+                          resizeMode="contain"
+                        />
+                      </Pressable>
+                    ))}
+                  </ScrollView>
+                )}
+              </View>
             ) : (
               <View
                 style={{
@@ -198,6 +251,11 @@ export default function ListingDetailsScreen() {
                 {listing.city ? " · " + listing.city : ""} ·{" "}
                 {new Date(listing.created_at).toLocaleDateString("ru-RU")}
               </Text>
+              <LocationSummary
+                latitude={listing.location_lat}
+                longitude={listing.location_lng}
+                address={listing.address}
+              />
               {!!seller?.business_name && (
                 <Pressable
                   accessibilityRole="button"
@@ -468,6 +526,11 @@ export default function ListingDetailsScreen() {
         mine={false}
         onClose={closeViewer}
         onViewed={feed.markViewed}
+      />
+      <PhotoGallery
+        images={photos}
+        index={photoIndex}
+        onClose={() => setPhotoIndex(null)}
       />
     </View>
   );

@@ -53,6 +53,8 @@ export const listingsAPI = {
     type?: string;
     sort?: string;
     city?: string;
+    min_price?: string;
+    max_price?: string;
   }) => api.get<ListingItem[]>("/listings", { params }),
   get: (id: number) => api.get<ListingItem>(`/listings/${id}`),
   create: (data: FormData) =>
@@ -80,6 +82,11 @@ export const statusAPI = {
     data: { visibility: Visibility; excluded_user_ids: number[] },
   ) => api.patch("/statuses/" + id, data),
   getMy: () => api.get("/statuses/my"),
+  createBatch: (formData: FormData) =>
+    api.post("/statuses/batch", formData, {
+      timeout: 180000,
+      headers: { "Content-Type": "multipart/form-data" },
+    }),
   create: (formData: FormData) =>
     api.post("/statuses", formData, {
       timeout: 120000,
@@ -125,6 +132,8 @@ function sendChatMessage(
 
 export const messageAPI = {
   getConversations: () => api.get("/conversations"),
+  deleteConversation: (userId: number) =>
+    api.delete(`/conversations/${userId}`),
   getMessages: (
     userId: number,
     params?: {
@@ -192,7 +201,21 @@ export const friendAPI = {
 export const errorMessage = (
   error: any,
   fallback = "Не удалось загрузить данные. Проверьте соединение.",
-) => error?.response?.data?.message || fallback;
+) => {
+  const validation = error?.response?.data?.errors;
+  if (validation)
+    return Object.values(validation).flat().slice(0, 3).join("\n");
+  if (error?.response?.status === 413)
+    return "Файлы слишком большие. Выберите меньше файлов или уменьшите их размер.";
+  return (
+    error?.response?.data?.message ||
+    (error instanceof Error &&
+    !axios.isAxiosError(error) &&
+    /[А-Яа-яЁё]/.test(error.message)
+      ? error.message
+      : fallback)
+  );
+};
 export const mediaUrl = (url: string) =>
   url.replace(/^https?:\/\/[^/]+/, API_URL.replace(/\/api$/, ""));
 export default api;

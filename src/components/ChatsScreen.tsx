@@ -24,6 +24,7 @@ import { useAuth } from "../contexts/AuthContext";
 import { useStatusFeed } from "../contexts/StatusFeedContext";
 import StatusViewer from "./StatusViewer";
 import StatusComposer from "./StatusComposer";
+import { GROUPS_ENABLED } from "../config/features";
 import {
   StatusAvatar,
   WAChip,
@@ -65,7 +66,7 @@ export default function ChatsScreen() {
         const [c, f, g] = await Promise.allSettled([
           messageAPI.getConversations(),
           friendAPI.getAll(),
-          groupAPI.getAll(),
+          GROUPS_ENABLED ? groupAPI.getAll() : Promise.resolve({ data: [] }),
         ]);
         if (active) {
           if (c.status === "fulfilled") setConversations(c.value.data);
@@ -192,7 +193,7 @@ export default function ChatsScreen() {
       const [c, f, g] = await Promise.all([
         messageAPI.getConversations(),
         friendAPI.getAll(),
-        groupAPI.getAll(),
+        GROUPS_ENABLED ? groupAPI.getAll() : Promise.resolve({ data: [] }),
         feed.refresh(),
       ]);
       setConversations(c.data);
@@ -207,7 +208,14 @@ export default function ChatsScreen() {
   };
   const menu = () =>
     Alert.alert("Чаты", undefined, [
-      { text: "Создать группу", onPress: () => router.push("/group/create") },
+      ...(GROUPS_ENABLED
+        ? [
+            {
+              text: "Создать группу",
+              onPress: () => router.push("/group/create"),
+            },
+          ]
+        : []),
       { text: "Друзья и контакты", onPress: () => router.push("/contacts") },
       { text: "Мой профиль", onPress: () => router.push("/profile") },
       { text: "Отмена", style: "cancel" },
@@ -232,11 +240,13 @@ export default function ChatsScreen() {
         onMore={menu}
         right={
           <>
-            <WAIconButton
-              name="people-outline"
-              label="Создать группу"
-              onPress={() => router.push("/group/create")}
-            />
+            {GROUPS_ENABLED && (
+              <WAIconButton
+                name="people-outline"
+                label="Создать группу"
+                onPress={() => router.push("/group/create")}
+              />
+            )}
             <WAIconButton
               name="camera"
               label="Добавить статус"
@@ -269,15 +279,17 @@ export default function ChatsScreen() {
             ["unread", "Непрочитанные"],
             ["friends", "Друзья"],
             ["groups", "Группы"],
-          ].map(([key, label]) => (
-            <WAChip
-              key={key}
-              label={label}
-              active={filter === key}
-              onPress={() => setFilter(key)}
-              borderRadius={0}
-            />
-          ))}
+          ]
+            .filter(([key]) => GROUPS_ENABLED || key !== "groups")
+            .map(([key, label]) => (
+              <WAChip
+                key={key}
+                label={label}
+                active={filter === key}
+                onPress={() => setFilter(key)}
+                borderRadius={0}
+              />
+            ))}
         </ScrollView>
       </WAHeader>
       {!!(error || feed.error) && (
@@ -314,10 +326,52 @@ export default function ChatsScreen() {
                   accessibilityLabel={"Открыть чат " + person.name}
                   onPress={() => openChat(person)}
                   onLongPress={() =>
-                    router.push({
-                      pathname: "/profile/[userId]",
-                      params: { userId: person.id },
-                    })
+                    Alert.alert(person.name, undefined, [
+                      {
+                        text: "Открыть профиль",
+                        onPress: () =>
+                          router.push({
+                            pathname: "/profile/[userId]",
+                            params: { userId: person.id },
+                          }),
+                      },
+                      ...(conversation
+                        ? [
+                            {
+                              text: "Удалить переписку",
+                              style: "destructive" as const,
+                              onPress: () =>
+                                Alert.alert(
+                                  "Удалить переписку?",
+                                  "Переписка будет удалена только у вас.",
+                                  [
+                                    { text: "Отмена", style: "cancel" },
+                                    {
+                                      text: "Удалить",
+                                      style: "destructive",
+                                      onPress: () => {
+                                        void messageAPI
+                                          .deleteConversation(person.id)
+                                          .then(() =>
+                                            setConversations((current) =>
+                                              current.filter(
+                                                (item) =>
+                                                  item.user.id !== person.id,
+                                              ),
+                                            ),
+                                          )
+                                          .catch((error) =>
+                                            setError(errorMessage(error)),
+                                          );
+                                      },
+                                    },
+                                  ],
+                                ),
+                            },
+                          ]
+                        : []),
+                      { text: "Отмена", style: "cancel" },
+                    ])
                   }
                   style={{
                     flex: 1,

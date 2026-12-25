@@ -93,6 +93,10 @@ export type ListingItem = {
   city: string | null;
   type: string;
   image: string | null;
+  images?: string[];
+  address?: string | null;
+  location_lat?: string | number | null;
+  location_lng?: string | number | null;
   created_at: string;
   user: ListingSeller | null;
 };
@@ -111,6 +115,8 @@ export type BusinessFields = {
   instagram: string;
   telegram: string;
   whatsapp: string;
+  location_lat: string;
+  location_lng: string;
 };
 export type BusinessPhoto = {
   id: number;
