@@ -220,7 +220,8 @@ export default function CreateListingScreen() {
   return (
     <KeyboardAvoidingView
       style={{ flex: 1, backgroundColor: colors.bg }}
-      behavior={Platform.OS === "ios" ? "padding" : "height"}
+      enabled={Platform.OS === "ios"}
+      behavior="padding"
     >
       <View
         style={{

@@ -385,7 +385,8 @@ export default function CatalogScreen() {
         }}
       >
         <KeyboardAvoidingView
-          behavior={Platform.OS === "ios" ? "padding" : "height"}
+          enabled={Platform.OS === "ios"}
+          behavior="padding"
           style={{
             flex: 1,
             backgroundColor: colors.bg,

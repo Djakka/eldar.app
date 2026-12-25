@@ -285,7 +285,8 @@ export default function StatusComposer({
       presentationStyle="fullScreen"
     >
       <KeyboardAvoidingView
-        behavior={Platform.OS === "ios" ? "padding" : "height"}
+        enabled={Platform.OS === "ios"}
+        behavior="padding"
         style={w.screen}
       >
         <View

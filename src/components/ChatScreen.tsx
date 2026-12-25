@@ -254,7 +254,8 @@ export default function ChatScreen({
     );
   return (
     <KeyboardAvoidingView
-      behavior={Platform.OS === "ios" ? "padding" : "height"}
+      enabled={Platform.OS === "ios"}
+      behavior="padding"
       style={ui.screen}
     >
       <View style={[ui.header, ui.row, { paddingTop: insets.top + 8 }]}>
