@@ -3,6 +3,14 @@ name: Recheck Youder iOS media
 on:
   workflow_dispatch:
     inputs:
+      runner:
+        description: Free Apple Silicon runner image
+        required: true
+        default: macos-26
+        type: choice
+        options:
+          - macos-26
+          - xcode-27
       source_run:
         description: Successful simulator compilation run with youder-ios-launch-check artifact
         required: true
@@ -15,11 +23,10 @@ permissions:
 
 jobs:
   media:
-    runs-on: macos-26
+    runs-on: ${{ inputs.runner }}
     timeout-minutes: 25
     env:
       MAESTRO_CLI_NO_ANALYTICS: "1"
-      DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
     steps:
       - uses: actions/checkout@v7
         with:
@@ -36,6 +43,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          xcodebuild -version
           mkdir -p build/ios-media-recheck build/ios-smoke "$RUNNER_TEMP/youder-ui-app"
           xcrun simctl list devices available -j > build/ios-media-recheck/devices.json
           udid="$(node -e 'const d=require("./build/ios-media-recheck/devices.json").devices;for(const [,devices] of Object.entries(d).sort(([a],[b])=>b.localeCompare(a))){const phone=devices.find(x=>x.isAvailable&&x.name.includes("iPhone"));if(phone){console.log(phone.udid);process.exit(0)}}process.exit(1)')"
