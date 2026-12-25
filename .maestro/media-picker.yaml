@@ -33,7 +33,7 @@ appId: com.djakka.amv
     text: "(Add|Done).*"
     optional: true
 - extendedWaitUntil:
-    visible: Предпросмотр
+    visible: Предпросмотр вложения
     timeout: 30000
 - tapOn: Убрать вложение
 - tapOn: Сообщение
