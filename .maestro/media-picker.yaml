@@ -57,13 +57,3 @@ appId: com.djakka.amv
     point: "50%,30%"
 - tapOn:
     text: "(Add|Done).*"
-- extendedWaitUntil:
-    visible: "Выбрано 2 из 10.*"
-    timeout: 120000
-- takeScreenshot: build/ios-smoke/status-album-draft
-- tapOn: Закрыть настройки статуса
-- tapOn:
-    id: tab-catalog
-- tapOn: Фильтры объявлений
-- assertVisible: "Цена, ₽"
-- tapOn: Закрыть

@@ -110,6 +110,13 @@ jobs:
           "$HOME/.maestro/bin/maestro" --device "$IOS_TEST_DEVICE" test \
             --debug-output build/ios-smoke/maestro-media \
             .maestro/media-picker.yaml
+      - name: Check prepared status album and catalog filters
+        if: inputs.media_check
+        run: |
+          sleep 10
+          "$HOME/.maestro/bin/maestro" --device "$IOS_TEST_DEVICE" test \
+            --debug-output build/ios-smoke/maestro-album \
+            .maestro/status-album-check.yaml
       - name: Capture the media test screen
         if: always() && inputs.media_check && env.IOS_TEST_DEVICE != ''
         run: |

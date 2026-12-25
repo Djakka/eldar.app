@@ -1,0 +1,14 @@
+appId: com.djakka.amv
+---
+- extendedWaitUntil:
+    visible: Убрать файл 2
+    timeout: 30000
+- assertVisible: Опубликовать 2 статусов
+- takeScreenshot: build/ios-smoke/status-album-draft
+- tapOn: Закрыть настройки статуса
+- tapOn:
+    id: tab-catalog
+- tapOn: Фильтры объявлений
+- assertVisible: "Цена, ₽"
+- takeScreenshot: build/ios-smoke/catalog-filters
+- tapOn: Закрыть
