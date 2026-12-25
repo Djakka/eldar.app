@@ -3,7 +3,6 @@ import {
   ActivityIndicator,
   Alert,
   Keyboard,
-  KeyboardAvoidingView,
   Modal,
   Platform,
   Pressable,
@@ -19,6 +18,7 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { useAuth } from "../../contexts/AuthContext";
 import BusinessProfileDetails from "../../components/BusinessProfileDetails";
 import LocationField from "../../components/LocationField";
+import KeyboardScreen from "../../components/KeyboardScreen";
 import { useSocialTheme } from "../../components/social-ui";
 import { businessAPI, errorMessage } from "../../services/api";
 import type {
@@ -332,11 +332,7 @@ export default function BusinessScreen() {
             if (!busy) setForm(null);
           }}
         >
-          <KeyboardAvoidingView
-            enabled={Platform.OS === "ios"}
-            behavior="padding"
-            style={ui.screen}
-          >
+          <KeyboardScreen style={ui.screen}>
             <View
               style={{
                 flex: 1,
@@ -423,7 +419,7 @@ export default function BusinessScreen() {
                 <Text style={ui.muted}>Отмена</Text>
               </Pressable>
             </View>
-          </KeyboardAvoidingView>
+          </KeyboardScreen>
         </Modal>
       )}
     </View>

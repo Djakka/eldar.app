@@ -3,7 +3,6 @@ import {
   ActivityIndicator,
   Image,
   Keyboard,
-  KeyboardAvoidingView,
   Platform,
   Pressable,
   ScrollView,
@@ -32,6 +31,7 @@ import LocationField from "../../components/LocationField";
 import PhotoGallery from "../../components/PhotoGallery";
 import { validCoordinates } from "../../services/location";
 import KeyboardDoneBar from "../../components/KeyboardDoneBar";
+import KeyboardScreen from "../../components/KeyboardScreen";
 
 export default function CreateListingScreen() {
   const { colors } = useAppTheme();
@@ -218,11 +218,7 @@ export default function CreateListingScreen() {
     }
   };
   return (
-    <KeyboardAvoidingView
-      style={{ flex: 1, backgroundColor: colors.bg }}
-      enabled={Platform.OS === "ios"}
-      behavior="padding"
-    >
+    <KeyboardScreen style={{ flex: 1, backgroundColor: colors.bg }}>
       <View
         style={{
           flexDirection: "row",
@@ -567,6 +563,6 @@ export default function CreateListingScreen() {
         onClose={() => setPreviewIndex(null)}
       />
       <KeyboardDoneBar id="listing-create-keyboard" />
-    </KeyboardAvoidingView>
+    </KeyboardScreen>
   );
 }

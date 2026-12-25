@@ -6,7 +6,6 @@ import {
   Image,
   InputAccessoryView,
   Keyboard,
-  KeyboardAvoidingView,
   Platform,
   ScrollView,
   Text,
@@ -15,6 +14,7 @@ import {
   View,
 } from "react-native";
 import { useAuth } from "../contexts/AuthContext";
+import KeyboardScreen from "../components/KeyboardScreen";
 
 const KEYBOARD_ACCESSORY_ID = "youder-login-keyboard";
 
@@ -68,9 +68,7 @@ export default function LoginScreen() {
   };
 
   return (
-    <KeyboardAvoidingView
-      enabled={Platform.OS === "ios"}
-      behavior="padding"
+    <KeyboardScreen
       style={{
         flex: 1,
         backgroundColor: colors.bg,
@@ -271,6 +269,6 @@ export default function LoginScreen() {
           </View>
         </InputAccessoryView>
       )}
-    </KeyboardAvoidingView>
+    </KeyboardScreen>
   );
 }

@@ -5,7 +5,6 @@ import {
   Alert,
   Keyboard,
   FlatList,
-  KeyboardAvoidingView,
   Modal,
   Platform,
   Pressable,
@@ -30,6 +29,7 @@ import { Avatar, useSocialTheme } from "./social-ui";
 import ChatComposer from "./ChatComposer";
 import ChatMediaViewer, { type MediaView } from "./ChatMediaViewer";
 import BackButton from "./BackButton";
+import KeyboardScreen from "./KeyboardScreen";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { openLocation, validCoordinates } from "../services/location";
 export default function ChatScreen({
@@ -253,11 +253,7 @@ export default function ChatScreen({
       ],
     );
   return (
-    <KeyboardAvoidingView
-      enabled={Platform.OS === "ios"}
-      behavior="padding"
-      style={ui.screen}
-    >
+    <KeyboardScreen style={ui.screen}>
       <View style={[ui.header, ui.row, { paddingTop: insets.top + 8 }]}>
         <BackButton />
         <TouchableOpacity
@@ -462,7 +458,7 @@ export default function ChatScreen({
           )}
         </View>
       </Modal>
-    </KeyboardAvoidingView>
+    </KeyboardScreen>
   );
 }
 

@@ -3,9 +3,7 @@ import {
   ActivityIndicator,
   Image,
   Keyboard,
-  KeyboardAvoidingView,
   Modal,
-  Platform,
   Pressable,
   ScrollView,
   Text,
@@ -16,6 +14,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import * as ImagePicker from "expo-image-picker";
 import StatusMediaImage from "./StatusMediaImage";
+import KeyboardScreen from "./KeyboardScreen";
 import {
   appendMedia,
   chooseLibrary,
@@ -284,11 +283,7 @@ export default function StatusComposer({
       onRequestClose={close}
       presentationStyle="fullScreen"
     >
-      <KeyboardAvoidingView
-        enabled={Platform.OS === "ios"}
-        behavior="padding"
-        style={w.screen}
-      >
+      <KeyboardScreen style={w.screen}>
         <View
           style={[
             w.row,
@@ -695,7 +690,7 @@ export default function StatusComposer({
             )}
           </Pressable>
         </View>
-      </KeyboardAvoidingView>
+      </KeyboardScreen>
     </Modal>
   );
 }

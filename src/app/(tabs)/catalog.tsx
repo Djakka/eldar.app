@@ -3,7 +3,6 @@ import {
   ActivityIndicator,
   FlatList,
   Keyboard,
-  KeyboardAvoidingView,
   Modal,
   Platform,
   Pressable,
@@ -26,6 +25,7 @@ import ListingCard from "../../components/ListingCard";
 import StatusViewer from "../../components/StatusViewer";
 import { WAChip, WAIconButton, WASearch } from "../../components/whatsapp-ui";
 import KeyboardDoneBar from "../../components/KeyboardDoneBar";
+import KeyboardScreen from "../../components/KeyboardScreen";
 
 const sortOptions = [
   { key: "newest", label: "Сначала новые" },
@@ -384,9 +384,7 @@ export default function CatalogScreen() {
           setShowFilters(false);
         }}
       >
-        <KeyboardAvoidingView
-          enabled={Platform.OS === "ios"}
-          behavior="padding"
+        <KeyboardScreen
           style={{
             flex: 1,
             backgroundColor: colors.bg,
@@ -568,7 +566,7 @@ export default function CatalogScreen() {
             </Pressable>
           </View>
           <KeyboardDoneBar id="catalog-filter-keyboard" />
-        </KeyboardAvoidingView>
+        </KeyboardScreen>
       </Modal>
       <StatusViewer
         group={viewing}
