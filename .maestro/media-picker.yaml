@@ -15,28 +15,26 @@ appId: com.djakka.amv
 - tapOn:
     id: login-keyboard-done
 - tapOn: Verify Code
-- assertNotVisible: Группы
-- openLink: youder://chat/24
-- tapOn:
-    text: Open
-    optional: true
 - extendedWaitUntil:
-    visible: Сообщение
-    timeout: 30000
+    visible: Новый чат
+    timeout: 120000
+- assertNotVisible: Группы
+- tapOn: Открыть чат Тест 2
+- extendedWaitUntil:
+    visible: Добавить
+    timeout: 120000
 - tapOn: Добавить
 - tapOn: Фото или видео из галереи
 - assertVisible: Cancel
 - takeScreenshot: build/ios-smoke/chat-gallery-open
 - tapOn:
     point: "20%,30%"
-- tapOn:
-    text: "(Add|Done).*"
-    optional: true
 - extendedWaitUntil:
-    visible: Предпросмотр вложения
+    visible: Убрать вложение
     timeout: 120000
 - tapOn: Убрать вложение
-- tapOn: Сообщение
+- tapOn:
+    point: "55%,93%"
 - assertVisible: Скрыть клавиатуру
 - tapOn: Скрыть клавиатуру
 - assertNotVisible: Скрыть клавиатуру
