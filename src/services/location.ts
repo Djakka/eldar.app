@@ -46,7 +46,7 @@ export async function currentCoordinates(): Promise<Coordinates> {
   try {
     const position = await Promise.race([
       Location.getCurrentPositionAsync({
-        accuracy: Location.Accuracy.Balanced,
+        accuracy: Location.Accuracy.High,
       }),
       new Promise<never>((_, reject) => {
         timer = setTimeout(
