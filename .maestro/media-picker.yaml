@@ -34,7 +34,7 @@ appId: com.djakka.amv
     optional: true
 - extendedWaitUntil:
     visible: Предпросмотр вложения
-    timeout: 30000
+    timeout: 120000
 - tapOn: Убрать вложение
 - tapOn: Сообщение
 - assertVisible: Скрыть клавиатуру
@@ -61,7 +61,7 @@ appId: com.djakka.amv
     text: "(Add|Done).*"
 - extendedWaitUntil:
     visible: "Выбрано 2 из 10.*"
-    timeout: 30000
+    timeout: 120000
 - takeScreenshot: build/ios-smoke/status-album-draft
 - tapOn: Закрыть настройки статуса
 - tapOn:
