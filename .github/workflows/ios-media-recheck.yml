@@ -46,7 +46,7 @@ jobs:
           xcodebuild -version
           mkdir -p build/ios-media-recheck build/ios-smoke "$RUNNER_TEMP/youder-ui-app"
           xcrun simctl list devices available -j > build/ios-media-recheck/devices.json
-          udid="$(node -e 'const d=require("./build/ios-media-recheck/devices.json").devices;for(const [,devices] of Object.entries(d).sort(([a],[b])=>b.localeCompare(a))){const phone=devices.find(x=>x.isAvailable&&x.name.includes("iPhone"));if(phone){console.log(phone.udid);process.exit(0)}}process.exit(1)')"
+          udid="$(node scripts/select-ios-test-device.cjs build/ios-media-recheck/devices.json)"
           echo "IOS_TEST_DEVICE=$udid" >> "$GITHUB_ENV"
           xcrun simctl boot "$udid"
           xcrun simctl bootstatus "$udid" -b

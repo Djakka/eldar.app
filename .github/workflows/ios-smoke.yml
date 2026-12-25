@@ -65,7 +65,7 @@ jobs:
         run: |
           set -euo pipefail
           xcrun simctl list devices available -j > build/ios-smoke/devices.json
-          udid="$(node -e 'const d=require("./build/ios-smoke/devices.json").devices;const groups=Object.entries(d).sort(([a],[b])=>b.localeCompare(a));for(const [,devices] of groups){const phone=devices.find(x=>x.isAvailable&&x.name.includes("iPhone"));if(phone){console.log(phone.udid);process.exit(0)}}process.exit(1)')"
+          udid="$(node scripts/select-ios-test-device.cjs build/ios-smoke/devices.json)"
           echo "IOS_TEST_DEVICE=$udid" >> "$GITHUB_ENV"
           xcrun simctl boot "$udid"
           xcrun simctl bootstatus "$udid" -b
