@@ -413,20 +413,18 @@ export default function ChatComposer({
                 accessibilityLabel="Добавить"
                 disabled={busy || sending}
                 hitSlop={4}
+                style={{
+                  width: 40,
+                  height: 44,
+                  alignItems: "center",
+                  justifyContent: "center",
+                }}
                 onPress={() => {
                   Keyboard.dismiss();
                   setMenu(true);
                 }}
               >
-                <Text
-                  style={{
-                    color: palette.green,
-                    fontSize: 15,
-                    fontWeight: "600",
-                  }}
-                >
-                  Добавить
-                </Text>
+                <Ionicons name="add" size={30} color={palette.green} />
               </Pressable>
             )}
             <TextInput
