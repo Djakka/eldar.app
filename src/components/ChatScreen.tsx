@@ -225,6 +225,7 @@ export default function ChatScreen({
   const send = async () => {
     const body = text.trim();
     if ((!body && !draft) || sendLock.current) return;
+    playback.stop();
     const started = generation.current;
     sendLock.current = true;
     setSending(true);
@@ -463,6 +464,7 @@ export default function ChatScreen({
         onSend={() => void send()}
         onPreview={openMedia}
         onMediaBusyChange={onMediaBusyChange}
+        playback={playback}
       />
       {viewing && (
         <ChatMediaViewer media={viewing} onClose={() => setViewing(null)} />

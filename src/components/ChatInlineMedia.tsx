@@ -27,26 +27,32 @@ type MediaProps = {
   token: string;
   playback: ChatPlayback;
   disabled?: boolean;
+  remote?: boolean;
 };
 
-function useInlineSource(url: string, token: string) {
+function useInlineSource(url: string, token: string, remote = true) {
   const [webSource, setWebSource] = useState<{ uri: string } | null>(null);
   const [failed, setFailed] = useState(false);
-  const source = useMemo(
+  const source = useMemo<{
+    uri: string;
+    headers?: Record<string, string>;
+  } | null>(
     () =>
-      token
-        ? {
-            uri: new URL(url, BASE_URL).toString(),
-            headers: {
-              Authorization: `Bearer ${token}`,
-              Accept: "application/json",
-            },
-          }
-        : null,
-    [url, token],
+      !remote
+        ? { uri: url }
+        : token
+          ? {
+              uri: new URL(url, BASE_URL).toString(),
+              headers: {
+                Authorization: `Bearer ${token}`,
+                Accept: "application/json",
+              },
+            }
+          : null,
+    [url, token, remote],
   );
   useEffect(() => {
-    if (Platform.OS !== "web" || !source) return;
+    if (Platform.OS !== "web" || !source || !remote) return;
     const controller = new AbortController();
     let objectUrl: string | undefined;
     void fetch(source.uri, {
@@ -68,8 +74,11 @@ function useInlineSource(url: string, token: string) {
       controller.abort();
       if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
-  }, [source]);
-  return { source: Platform.OS === "web" ? webSource : source, failed };
+  }, [source, remote]);
+  return {
+    source: Platform.OS === "web" && remote ? webSource : source,
+    failed,
+  };
 }
 
 const prepareAudio = () =>
@@ -95,7 +104,7 @@ export function InlineVoiceMessage(props: MediaProps) {
         elapsed={0}
         playing={false}
         loading={false}
-        disabled={props.disabled || !props.token}
+        disabled={props.disabled || (props.remote !== false && !props.token)}
         onPress={open}
       />
     );
@@ -109,11 +118,13 @@ function VoicePlayer({
   playback,
   disabled,
   onRetry,
+  remote = true,
 }: MediaProps & { onRetry: () => void }) {
   const id = `voice-${messageId}`;
   const { source, failed: sourceFailed } = useInlineSource(
     attachment.url,
     token,
+    remote,
   );
   const player = useAudioPlayer(source, { updateInterval: 200 });
   const status = useAudioPlayerStatus(player);
@@ -168,7 +179,7 @@ function VoicePlayer({
       playing={selected && status.playing}
       loading={selected && (!status.isLoaded || status.isBuffering) && !error}
       failed={error}
-      disabled={disabled || !token}
+      disabled={disabled || (remote && !token)}
       onPress={() => {
         if (error) onRetry();
         else if (isCurrent(id)) stop(id);
@@ -254,7 +265,7 @@ function VoiceControls({
 export function InlineVideoMessage(props: MediaProps & { visible: boolean }) {
   const [attempt, setAttempt] = useState(0);
   const { palette } = useSocialTheme();
-  if (!props.visible || !props.token)
+  if (!props.visible || (props.remote !== false && !props.token))
     return (
       <View
         testID={`inline-video-${props.messageId}`}
@@ -286,11 +297,13 @@ function VideoPlayer({
   playback,
   disabled,
   onRetry,
+  remote = true,
 }: MediaProps & { onRetry: () => void }) {
   const id = `video-${messageId}`;
   const { source, failed: sourceFailed } = useInlineSource(
     attachment.url,
     token,
+    remote,
   );
   const player = useVideoPlayer(null, (instance) => {
     instance.audioMixingMode = "doNotMix";

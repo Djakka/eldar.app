@@ -28,6 +28,8 @@ import { chooseLibrary, preparePickedAsset } from "../services/mediaUpload";
 import { currentCoordinates, mapUrl } from "../services/location";
 import { errorMessage } from "../services/api";
 import useKeyboardVisible from "../hooks/useKeyboardVisible";
+import { InlineVideoMessage, InlineVoiceMessage } from "./ChatInlineMedia";
+import type { ChatPlayback } from "../hooks/useChatPlayback";
 
 const mediaChoices = [
   { key: "location", icon: "location-outline", label: "Геолокация" },
@@ -49,6 +51,7 @@ export default function ChatComposer({
   onSend,
   onPreview,
   onMediaBusyChange,
+  playback,
 }: {
   text: string;
   onText: (text: string) => void;
@@ -58,6 +61,7 @@ export default function ChatComposer({
   onSend: () => void;
   onPreview: (draft: ChatMediaDraft) => void;
   onMediaBusyChange?: (busy: boolean) => void;
+  playback: ChatPlayback;
 }) {
   const { palette, ui } = useSocialTheme();
   const insets = useSafeAreaInsets();
@@ -327,20 +331,55 @@ export default function ChatComposer({
                 },
               ]}
             >
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Предпросмотр вложения"
-                onPress={() => onPreview(draft)}
-                style={{ flex: 1 }}
-              >
-                <Text numberOfLines={1} style={ui.text}>
-                  {mediaLabels[draft.type]}
-                  {draft.duration_ms
-                    ? ` · ${audioTime(draft.duration_ms)}`
-                    : ""}
-                </Text>
-                <Text style={ui.muted}>Предпросмотр</Text>
-              </Pressable>
+              {draft.type === "voice" ? (
+                <View style={{ flex: 1 }}>
+                  <InlineVoiceMessage
+                    key={draft.uri}
+                    messageId={0}
+                    attachment={{
+                      type: "voice",
+                      url: draft.uri,
+                      duration_ms: draft.duration_ms || null,
+                    }}
+                    remote={false}
+                    token=""
+                    playback={playback}
+                    disabled={sending || busy}
+                  />
+                </View>
+              ) : draft.type === "video" ? (
+                <View style={{ flex: 1 }}>
+                  <InlineVideoMessage
+                    key={draft.uri}
+                    messageId={0}
+                    attachment={{
+                      type: "video",
+                      url: draft.uri,
+                      duration_ms: draft.duration_ms || null,
+                    }}
+                    remote={false}
+                    token=""
+                    playback={playback}
+                    visible
+                    disabled={sending || busy}
+                  />
+                </View>
+              ) : (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Предпросмотр вложения"
+                  onPress={() => onPreview(draft)}
+                  style={{ flex: 1 }}
+                >
+                  <Text numberOfLines={1} style={ui.text}>
+                    {mediaLabels[draft.type]}
+                    {draft.duration_ms
+                      ? ` · ${audioTime(draft.duration_ms)}`
+                      : ""}
+                  </Text>
+                  <Text style={ui.muted}>Предпросмотр</Text>
+                </Pressable>
+              )}
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel="Убрать вложение"
