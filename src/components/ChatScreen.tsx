@@ -11,6 +11,7 @@ import {
   Text,
   TouchableOpacity,
   View,
+  type ViewToken,
 } from "react-native";
 import { router, useFocusEffect } from "expo-router";
 import Ionicons from "@expo/vector-icons/Ionicons";
@@ -23,7 +24,7 @@ import type {
   ChatMessage,
   GroupConversation,
 } from "../services/types";
-import { audioTime, mediaLabels } from "../services/chatMedia";
+import { mediaLabels, mergeChatMessages } from "../services/chatMedia";
 import { createClientId } from "../services/clientId";
 import { Avatar, useSocialTheme } from "./social-ui";
 import ChatComposer from "./ChatComposer";
@@ -32,6 +33,9 @@ import BackButton from "./BackButton";
 import KeyboardScreen from "./KeyboardScreen";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { openLocation, validCoordinates } from "../services/location";
+import { InlineVideoMessage, InlineVoiceMessage } from "./ChatInlineMedia";
+import MessageReceipt from "./MessageReceipt";
+import useChatPlayback, { type ChatPlayback } from "../hooks/useChatPlayback";
 export default function ChatScreen({
   chatId,
   name,
@@ -43,6 +47,27 @@ export default function ChatScreen({
 }) {
   const { palette, ui } = useSocialTheme();
   const insets = useSafeAreaInsets();
+  const playback = useChatPlayback();
+  const [mediaBlocked, setMediaBlocked] = useState(false);
+  const [visibleMessages, setVisibleMessages] = useState<Set<number>>(
+    new Set(),
+  );
+  const viewabilityConfig = useRef({
+    itemVisiblePercentThreshold: 40,
+    minimumViewTime: 150,
+  }).current;
+  const onViewableItemsChanged = useRef(
+    ({ viewableItems }: { viewableItems: ViewToken<ChatMessage>[] }) => {
+      setVisibleMessages(new Set(viewableItems.map((item) => item.item.id)));
+    },
+  ).current;
+  const onMediaBusyChange = useCallback(
+    (busy: boolean) => {
+      setMediaBlocked(busy);
+      if (busy) playback.stop();
+    },
+    [playback.stop],
+  );
 
   const chatAPI = isGroup ? groupAPI : messageAPI;
   const [group, setGroup] = useState<GroupConversation | null>(null);
@@ -51,6 +76,14 @@ export default function ChatScreen({
   const [text, setText] = useState("");
   const [draft, setDraft] = useState<ChatMediaDraft | null>(null);
   const [viewing, setViewing] = useState<MediaView | null>(null);
+  const openMedia = useCallback(
+    (media: MediaView) => {
+      playback.stop();
+      Keyboard.dismiss();
+      setViewing(media);
+    },
+    [playback.stop],
+  );
   const [token, setToken] = useState("");
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
@@ -101,18 +134,7 @@ export default function ChatScreen({
         oldestLoaded.current || Infinity,
         ...items.map((m) => m.id),
       );
-    const read = new Set(readIds);
-    setMessages((previous) => {
-      const map = new Map(previous.map((m) => [m.id, m]));
-      items.forEach((m) => map.set(m.id, m));
-      return [...map.values()]
-        .map((m) =>
-          m.is_mine && read.has(m.id)
-            ? { ...m, read_at: m.read_at || new Date().toISOString() }
-            : m,
-        )
-        .sort((a, b) => b.id - a.id);
-    });
+    setMessages((previous) => mergeChatMessages(previous, items, readIds));
   }, []);
   useFocusEffect(
     useCallback(() => {
@@ -324,6 +346,14 @@ export default function ChatScreen({
             Platform.OS === "ios" ? "interactive" : "on-drag"
           }
           data={messages}
+          extraData={{
+            token,
+            visibleMessages,
+            activeMedia: playback.activeId,
+            mediaBlocked,
+          }}
+          viewabilityConfig={viewabilityConfig}
+          onViewableItemsChanged={onViewableItemsChanged}
           keyExtractor={(m) => String(m.id)}
           contentContainerStyle={{ padding: 16, flexGrow: 1 }}
           onEndReached={() => void loadOlder()}
@@ -364,9 +394,13 @@ export default function ChatScreen({
                 )}
                 {m.attachment && (
                   <MessageAttachment
+                    messageId={m.id}
                     attachment={m.attachment}
                     token={token}
-                    onOpen={setViewing}
+                    onOpen={openMedia}
+                    visible={visibleMessages.has(m.id)}
+                    playback={playback}
+                    disabled={mediaBlocked}
                   />
                 )}
                 {!!m.text && (
@@ -393,17 +427,27 @@ export default function ChatScreen({
                     {m.text}
                   </Text>
                 )}
-                <Text
-                  style={[
-                    ui.muted,
-                    { fontSize: 11, textAlign: "right", marginTop: 5 },
-                  ]}
+                <View
+                  style={{
+                    flexDirection: "row",
+                    alignItems: "center",
+                    justifyContent: "flex-end",
+                    gap: 5,
+                    marginTop: 5,
+                  }}
                 >
-                  {new Date(m.created_at).toLocaleTimeString("ru-RU", {
-                    hour: "2-digit",
-                    minute: "2-digit",
-                  })}
-                </Text>
+                  <Text
+                    style={[ui.muted, { fontSize: 11, textAlign: "right" }]}
+                  >
+                    {new Date(m.created_at).toLocaleTimeString("ru-RU", {
+                      hour: "2-digit",
+                      minute: "2-digit",
+                    })}
+                  </Text>
+                  {m.is_mine && (
+                    <MessageReceipt readAt={m.read_at} messageId={m.id} />
+                  )}
+                </View>
               </View>
             </View>
           )}
@@ -417,7 +461,8 @@ export default function ChatScreen({
         onDraft={setDraft}
         sending={sending}
         onSend={() => void send()}
-        onPreview={setViewing}
+        onPreview={openMedia}
+        onMediaBusyChange={onMediaBusyChange}
       />
       {viewing && (
         <ChatMediaViewer media={viewing} onClose={() => setViewing(null)} />
@@ -463,17 +508,46 @@ export default function ChatScreen({
 }
 
 function MessageAttachment({
+  messageId,
   attachment,
   token,
   onOpen,
+  visible,
+  playback,
+  disabled,
 }: {
+  messageId: number;
   attachment: NonNullable<ChatMessage["attachment"]>;
   token: string;
   onOpen: (media: MediaView) => void;
+  visible: boolean;
+  playback: ChatPlayback;
+  disabled: boolean;
 }) {
   const { palette, ui } = useSocialTheme();
   const [imageFailed, setImageFailed] = useState(false);
   const { type, url, duration_ms } = attachment;
+  if (type === "voice")
+    return (
+      <InlineVoiceMessage
+        messageId={messageId}
+        attachment={attachment}
+        token={token}
+        playback={playback}
+        disabled={disabled}
+      />
+    );
+  if (type === "video")
+    return (
+      <InlineVideoMessage
+        messageId={messageId}
+        attachment={attachment}
+        token={token}
+        playback={playback}
+        disabled={disabled}
+        visible={visible}
+      />
+    );
   const label = mediaLabels[type];
   return (
     <Pressable
@@ -499,22 +573,9 @@ function MessageAttachment({
             { borderRadius: 9, padding: 8, backgroundColor: palette.panel },
           ]}
         >
-          <Ionicons
-            name={
-              type === "voice"
-                ? "play-circle"
-                : type === "video"
-                  ? "videocam-outline"
-                  : "image-outline"
-            }
-            color={palette.green}
-            size={28}
-          />
+          <Ionicons name="image-outline" color={palette.green} size={28} />
           <View style={{ flexShrink: 1 }}>
             <Text style={ui.text}>{label}</Text>
-            {!!duration_ms && (
-              <Text style={ui.muted}>{audioTime(duration_ms)}</Text>
-            )}
           </View>
         </View>
       )}

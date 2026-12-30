@@ -48,6 +48,7 @@ export default function ChatComposer({
   sending,
   onSend,
   onPreview,
+  onMediaBusyChange,
 }: {
   text: string;
   onText: (text: string) => void;
@@ -56,6 +57,7 @@ export default function ChatComposer({
   sending: boolean;
   onSend: () => void;
   onPreview: (draft: ChatMediaDraft) => void;
+  onMediaBusyChange?: (busy: boolean) => void;
 }) {
   const { palette, ui } = useSocialTheme();
   const insets = useSafeAreaInsets();
@@ -67,6 +69,10 @@ export default function ChatComposer({
   const [busy, setBusy] = useState(false);
   const [voice, setVoice] = useState(false);
   const [error, setError] = useState("");
+  useEffect(() => {
+    onMediaBusyChange?.(busy || voice);
+    return () => onMediaBusyChange?.(false);
+  }, [busy, voice, onMediaBusyChange]);
   const focus = useRef(0);
   const working = useRef(false);
   const startedAt = useRef<number | null>(null);

@@ -25,6 +25,7 @@ import { useStatusFeed } from "../contexts/StatusFeedContext";
 import StatusViewer from "./StatusViewer";
 import StatusComposer from "./StatusComposer";
 import { GROUPS_ENABLED } from "../config/features";
+import MessageReceipt from "./MessageReceipt";
 import {
   StatusAvatar,
   WAChip,
@@ -408,6 +409,13 @@ export default function ChatsScreen() {
                     </Text>
                   </View>
                   <View style={[w.row, { gap: 6 }]}>
+                    {conversation?.last_message.is_mine && (
+                      <MessageReceipt
+                        readAt={conversation.last_message.read_at}
+                        messageId={conversation.last_message.id}
+                        size={17}
+                      />
+                    )}
                     <Text
                       numberOfLines={1}
                       style={{ color: wa.muted, fontSize: 15, flex: 1 }}
