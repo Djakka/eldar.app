@@ -311,11 +311,14 @@ function VideoPlayer({
     token,
     remote,
   );
-  const player = useVideoPlayer(null, (instance) => {
-    instance.audioMixingMode = "doNotMix";
-    instance.timeUpdateEventInterval = 0.25;
-    instance.loop = false;
-  });
+  const player = useVideoPlayer(
+    Platform.OS === "web" ? source : null,
+    (instance) => {
+      instance.audioMixingMode = "doNotMix";
+      instance.timeUpdateEventInterval = 0.25;
+      instance.loop = false;
+    },
+  );
   const { status } = useEvent(player, "statusChange", {
     status: player.status,
   });
@@ -334,11 +337,15 @@ function VideoPlayer({
   useEffect(() => {
     if (!source) return;
     let cancelled = false;
-    void player
-      .replaceAsync({ ...source, contentType: "progressive" })
-      .catch(() => {
-        if (!cancelled) setFailed(true);
-      });
+    // On web replaceAsync also starts playback. Initializing from the source
+    // loads the poster without starting videos before the user's tap.
+    if (Platform.OS !== "web") {
+      void player
+        .replaceAsync({ ...source, contentType: "progressive" })
+        .catch(() => {
+          if (!cancelled) setFailed(true);
+        });
+    }
     return () => {
       cancelled = true;
       request.current++;

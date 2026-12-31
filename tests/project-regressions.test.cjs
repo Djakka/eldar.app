@@ -442,6 +442,105 @@ test("pausing a web voice during loading prevents delayed autoplay", async () =>
   await f.close();
 });
 
+test("videos load without autoplay and start only on a tap on web and native", async () => {
+  for (const platform of ["web", "android"]) {
+    const rn = native();
+    rn.Platform.OS = platform;
+    let plays = 0;
+    let replacements = 0;
+    const initialSources = [];
+    const usePlayback = load("src/hooks/useChatPlayback.ts", {
+      react: React,
+      "react-native": rn,
+      "expo-router": router,
+    }).default;
+    class BlobURL extends URL {
+      static createObjectURL() {
+        return "blob:video-fixture";
+      }
+      static revokeObjectURL() {}
+    }
+    const { InlineVideoMessage } = load(
+      "src/components/ChatInlineMedia.tsx",
+      {
+        react: React,
+        "react-native": rn,
+        expo: {
+          useEvent: (player, event, initial) => initial || {},
+          useEventListener() {},
+        },
+        "expo-image": {},
+        "@expo/vector-icons/Ionicons": "Icon",
+        "expo-audio": { setAudioModeAsync: async () => {} },
+        "expo-video": {
+          VideoView: "Video",
+          useVideoPlayer: (source, setup) =>
+            React.useMemo(() => {
+              initialSources.push(source);
+              const player = {
+                duration: 5,
+                currentTime: 0,
+                status: "readyToPlay",
+                playing: false,
+                pause() {},
+                play() {
+                  plays++;
+                },
+                replaceAsync: async () => {
+                  replacements++;
+                  if (platform === "web") plays++;
+                },
+                generateThumbnailsAsync: async () => [],
+              };
+              setup(player);
+              return player;
+            }, [JSON.stringify(source)]),
+        },
+        "../config/api": { BASE_URL: "https://example.invalid" },
+        "../services/chatMedia": { audioTime: () => "" },
+        "./social-ui": { useSocialTheme: () => theme },
+      },
+      {
+        URL: BlobURL,
+        fetch: async () => ({
+          ok: true,
+          blob: async () => new Blob(["video"]),
+        }),
+      },
+    );
+    function Wrapper() {
+      const playback = usePlayback();
+      return React.createElement(InlineVideoMessage, {
+        messageId: 77,
+        attachment: {
+          type: "video",
+          url: "/api/messages/77/attachment",
+          duration_ms: 5000,
+        },
+        token: "test",
+        visible: true,
+        playback,
+      });
+    }
+    let view;
+    await act(async () => {
+      view = Renderer.create(React.createElement(Wrapper));
+      await tick();
+    });
+    assert.equal(plays, 0, platform + " must not autoplay on source load");
+    assert.equal(replacements, platform === "web" ? 0 : 1);
+    if (platform === "web")
+      assert.equal(initialSources.at(-1).uri, "blob:video-fixture");
+    else assert.equal(initialSources[0], null);
+    await act(async () => {
+      view.root.findByProps({ testID: "video-play-77" }).props.onPress();
+      await tick();
+    });
+    assert.equal(plays, 1, platform + " tap must start playback");
+    await act(async () => view.unmount());
+  }
+});
+
 test("status editing removes former friends from exclusions and preserves current ones", async () => {
   let saved;
   const rn = native();
