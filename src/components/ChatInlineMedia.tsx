@@ -157,11 +157,17 @@ function VoicePlayer({
   }, [source, disabled, activate, id, player, isCurrent, stop]);
   useEffect(() => {
     if (isCurrent(id)) void start();
+  }, [source, disabled, id, isCurrent, start]);
+  useEffect(() => {
+    // A web blob replaces the player; keep the pending play selection intact.
     return () => {
       request.current++;
-      stop(id);
     };
-  }, [player, id, isCurrent, start, stop]);
+  }, [player]);
+  useEffect(() => () => stop(id), [id, stop]);
+  useEffect(() => {
+    if (disabled) stop(id);
+  }, [disabled, id, stop]);
   useEffect(() => {
     if (status.didJustFinish || status.error || sourceFailed) stop(id);
   }, [status.didJustFinish, status.error, sourceFailed, stop, id]);

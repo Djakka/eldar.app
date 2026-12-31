@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useLayoutEffect, useMemo, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -53,6 +53,17 @@ export default function ChatsScreen() {
   const [viewing, setViewing] = useState<StatusGroup | null>(null);
   const [compose, setCompose] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+  useLayoutEffect(() => {
+    setConversations([]);
+    setFriends([]);
+    setGroups([]);
+    setViewing(null);
+    setCompose(false);
+    setSearch("");
+    setFilter("all");
+    setError("");
+    setLoading(!!user);
+  }, [user?.id]);
   useFocusEffect(
     useCallback(() => {
       if (!user) {

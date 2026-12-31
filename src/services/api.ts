@@ -22,7 +22,8 @@ const api = axios.create({
 
 api.interceptors.request.use(async (config) => {
   const token = await AsyncStorage.getItem("auth_token");
-  if (token) config.headers.Authorization = `Bearer ${token}`;
+  if (token && !config.headers.Authorization)
+    config.headers.Authorization = `Bearer ${token}`;
   return config;
 });
 
@@ -68,8 +69,17 @@ export const authAPI = {
   sendCode: (phone: string) => api.post("/send-code", { phone }),
   verifyCode: (phone: string, code: string) =>
     api.post("/verify-code", { phone, code }),
-  getUser: () => api.get("/user"),
-  logout: () => api.post("/logout"),
+  getUser: (token?: string) =>
+    api.get(
+      "/user",
+      token ? { headers: { Authorization: `Bearer ${token}` } } : undefined,
+    ),
+  logout: (token?: string) =>
+    api.post(
+      "/logout",
+      undefined,
+      token ? { headers: { Authorization: `Bearer ${token}` } } : undefined,
+    ),
   updateProfile: (data: any) => api.put("/profile", data),
 };
 

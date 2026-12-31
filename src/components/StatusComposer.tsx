@@ -117,9 +117,14 @@ export default function StatusComposer({
             );
             if (general) setSelected([general.id]);
           }
-          setFriends(
-            f.data.filter((row: Friendship) => row.status === "accepted"),
+          const confirmed = f.data.filter(
+            (row: Friendship) => row.status === "accepted",
           );
+          setFriends(confirmed);
+          const allowed = new Set(
+            confirmed.map((row: Friendship) => row.user.id),
+          );
+          setExcluded((current) => current.filter((id) => allowed.has(id)));
         }
       })
       .catch((e) => {

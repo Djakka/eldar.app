@@ -53,7 +53,7 @@ export default function ChatScreen({
     new Set(),
   );
   const viewabilityConfig = useRef({
-    itemVisiblePercentThreshold: 40,
+    viewAreaCoveragePercentThreshold: 5,
     minimumViewTime: 150,
   }).current;
   const onViewableItemsChanged = useRef(

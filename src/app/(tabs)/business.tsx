@@ -13,12 +13,16 @@ import {
 } from "react-native";
 import { router, useFocusEffect } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import * as ImagePicker from "expo-image-picker";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useAuth } from "../../contexts/AuthContext";
 import BusinessProfileDetails from "../../components/BusinessProfileDetails";
 import LocationField from "../../components/LocationField";
 import KeyboardScreen from "../../components/KeyboardScreen";
+import {
+  appendMedia,
+  chooseLibrary,
+  preparePickedAsset,
+} from "../../services/mediaUpload";
 import { useSocialTheme } from "../../components/social-ui";
 import { businessAPI, errorMessage } from "../../services/api";
 import type {
@@ -134,12 +138,12 @@ export default function BusinessScreen() {
     setBusy(true);
     setError("");
     try {
-      const result = await ImagePicker.launchImageLibraryAsync({
+      const result = await chooseLibrary({
         mediaTypes: ["images"],
         quality: 0.8,
       });
       if (result.canceled) return;
-      const asset = result.assets[0];
+      const asset = await preparePickedAsset(result.assets[0]);
       const limit = target === "avatar" ? 2 : 5;
       if ((asset.fileSize ?? asset.file?.size ?? 0) > limit * 1024 * 1024) {
         setError("Выберите фотографию размером до " + limit + " МБ.");
@@ -148,19 +152,7 @@ export default function BusinessScreen() {
       const data = new FormData();
       const field =
         target === "cover" || target === "avatar" ? target : "photo";
-      const name = asset.fileName || field + ".jpg";
-      if (Platform.OS === "web")
-        data.append(
-          field,
-          asset.file || (await (await fetch(asset.uri)).blob()),
-          name,
-        );
-      else
-        data.append(field, {
-          uri: asset.uri,
-          name,
-          type: asset.mimeType || "image/jpeg",
-        } as unknown as Blob);
+      await appendMedia(data, field, asset);
       if (target === "cover") {
         const { data: cover } = await businessAPI.uploadCover(data);
         setProfile((current) => current && { ...current, ...cover });

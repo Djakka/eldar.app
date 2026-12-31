@@ -12,13 +12,31 @@ import { GROUPS_ENABLED } from "../config/features";
 function AppContent() {
   const { palette, ui } = useSocialTheme();
 
-  const { user, loading, refreshUser, logout } = useAuth();
+  const { user, loading, refreshUser, logout, sessionError, retrySession } =
+    useAuth();
   const [checking, setChecking] = useState(false);
   const [error, setError] = useState("");
   if (loading)
     return (
       <View style={[ui.screen, { justifyContent: "center" }]}>
         <ActivityIndicator color={palette.green} />
+      </View>
+    );
+  if (!user && sessionError)
+    return (
+      <View
+        style={[ui.screen, { justifyContent: "center", padding: 28, gap: 22 }]}
+      >
+        <Text style={ui.title}>Проверка входа</Text>
+        <Text style={ui.error}>{sessionError}</Text>
+        <TouchableOpacity style={ui.button} onPress={() => void retrySession()}>
+          <Text style={{ color: palette.onAccent }}>Повторить</Text>
+        </TouchableOpacity>
+        <TouchableOpacity onPress={() => void logout()}>
+          <Text style={{ color: palette.muted, textAlign: "center" }}>
+            Выйти из аккаунта
+          </Text>
+        </TouchableOpacity>
       </View>
     );
   if (user && user.account_status && user.account_status !== "approved")
@@ -65,6 +83,7 @@ function AppContent() {
     );
   return (
     <Stack
+      key={user?.id ?? "guest"}
       screenOptions={{
         headerShown: false,
         gestureEnabled: true,
